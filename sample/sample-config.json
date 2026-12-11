@@ -1,0 +1,158 @@
+{
+  "configVersion": 95,
+  "detailLog": false,
+  "errorOnlyLog": false,
+  "maxLogSize": 512,
+  "forceMountData": true,
+  "disableActivityLaunchProtection": false,
+  "altAppDataIsolation": false,
+  "altVoldAppDataIsolation": false,
+  "skipSystemAppDataIsolation": true,
+  "defaultConfig": null,
+  "ignoredPackagesForPresets": [],
+  "templates": {
+    "工作模板": {
+      "isWhitelist": false,
+      "appList": [
+        "com.example.tool",
+        "com.example.spy"
+      ]
+    }
+  },
+  "settingsTemplates": {},
+  "disabledHooks": [],
+  "scope": {
+    "com.example.chat": {
+      "useWhitelist": false,
+      "excludeSystemApps": true,
+      "hideInstallationSource": false,
+      "hideSystemInstallationSource": false,
+      "excludeTargetInstallationSource": false,
+      "invertActivityLaunchProtection": false,
+      "excludeVoldIsolation": false,
+      "restrictedZygotePermissions": [],
+      "applyTemplates": [
+        "工作模板"
+      ],
+      "applyPresets": [
+        "root_apps",
+        "xposed"
+      ],
+      "applySettingTemplates": [],
+      "applySettingsPresets": [],
+      "extraSettings": {
+        "settingsList": []
+      },
+      "extraAppList": [],
+      "extraOppositeAppList": [
+        "com.example.visible"
+      ]
+    },
+    "com.example.bank": {
+      "useWhitelist": false,
+      "excludeSystemApps": true,
+      "hideInstallationSource": false,
+      "hideSystemInstallationSource": false,
+      "excludeTargetInstallationSource": false,
+      "invertActivityLaunchProtection": false,
+      "excludeVoldIsolation": false,
+      "restrictedZygotePermissions": [],
+      "applyTemplates": [],
+      "applyPresets": [
+        "root_apps",
+        "detector_apps"
+      ],
+      "applySettingTemplates": [],
+      "applySettingsPresets": [],
+      "extraSettings": {
+        "settingsList": [
+          {
+            "name": "adb_enabled",
+            "value": "0",
+            "database": "global",
+            "connectToHook": false
+          }
+        ]
+      },
+      "extraAppList": [],
+      "extraOppositeAppList": []
+    },
+    "com.example.reader": {
+      "useWhitelist": true,
+      "excludeSystemApps": true,
+      "hideInstallationSource": false,
+      "hideSystemInstallationSource": false,
+      "excludeTargetInstallationSource": false,
+      "invertActivityLaunchProtection": false,
+      "excludeVoldIsolation": false,
+      "restrictedZygotePermissions": [],
+      "applyTemplates": [],
+      "applyPresets": [],
+      "applySettingTemplates": [],
+      "applySettingsPresets": [
+        "dev_options"
+      ],
+      "extraSettings": {
+        "settingsList": []
+      },
+      "extraAppList": [
+        "com.example.reader"
+      ],
+      "extraOppositeAppList": []
+    },
+    "com.example.detector": {
+      "useWhitelist": false,
+      "excludeSystemApps": true,
+      "hideInstallationSource": false,
+      "hideSystemInstallationSource": false,
+      "excludeTargetInstallationSource": false,
+      "invertActivityLaunchProtection": false,
+      "excludeVoldIsolation": false,
+      "restrictedZygotePermissions": [],
+      "applyTemplates": [],
+      "applyPresets": [
+        "detector_apps",
+        "sus_apps"
+      ],
+      "applySettingTemplates": [],
+      "applySettingsPresets": [],
+      "extraSettings": {
+        "settingsList": []
+      },
+      "extraAppList": [
+        "com.example.tool"
+      ],
+      "extraOppositeAppList": []
+    },
+    "com.example.game": {
+      "useWhitelist": false,
+      "excludeSystemApps": true,
+      "hideInstallationSource": false,
+      "hideSystemInstallationSource": false,
+      "excludeTargetInstallationSource": false,
+      "invertActivityLaunchProtection": false,
+      "excludeVoldIsolation": false,
+      "restrictedZygotePermissions": [],
+      "applyTemplates": [],
+      "applyPresets": [
+        "shizuku_dhizuku",
+        "custom_rom",
+        "accessibility_apps"
+      ],
+      "applySettingTemplates": [],
+      "applySettingsPresets": [],
+      "extraSettings": {
+        "settingsList": [
+          {
+            "name": "enabled_accessibility_services",
+            "value": null,
+            "database": "secure",
+            "connectToHook": false
+          }
+        ]
+      },
+      "extraAppList": [],
+      "extraOppositeAppList": []
+    }
+  }
+}

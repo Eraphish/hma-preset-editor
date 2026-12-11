@@ -1,0 +1,22 @@
+{
+  "name": "hma-preset-editor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline web editor for HMA-OSS config backups: batch app presets, settings presets, extra settings and extra apps.",
+  "scripts": {
+    "test": "node --test test/core.test.js test/i18n.test.js test/ui.test.js",
+    "serve": "python3 -m http.server 8080"
+  },
+  "keywords": [
+    "hma-oss",
+    "hide-my-applist",
+    "android",
+    "presets",
+    "editor"
+  ],
+  "license": "MIT",
+  "type": "commonjs",
+  "devDependencies": {
+    "jsdom": "^31.2.0"
+  }
+}

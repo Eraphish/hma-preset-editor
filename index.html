@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="离线编辑 HMA-OSS 配置备份：批量添加/删除应用预设、设置预设、额外设置与额外可见应用。"
+    />
+    <meta name="theme-color" content="#4f46e5" />
+    <title>HMA-OSS 预设编辑器</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <a class="brand" href="./" aria-label="HMA-OSS 预设编辑器" data-i18n-aria-label="app.aria">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>
+            <strong data-i18n="app.title">HMA-OSS 预设编辑器</strong>
+            <small data-i18n="app.subtitle">本地离线 · 不上传配置</small>
+          </span>
+        </a>
+        <div class="topbar-actions">
+          <button id="langBtn" class="btn ghost" type="button" aria-label="切换界面语言" title="切换界面语言" data-i18n-aria-label="action.langAria" data-i18n-title="action.langTitle">EN</button>
+          <span id="dirtyBadge" class="badge" hidden data-i18n="badge.dirty">已修改</span>
+          <button id="undoBtn" class="btn ghost" type="button" disabled title="撤销 (Ctrl+Z)" data-i18n="action.undo" data-i18n-title="action.undoTitle">
+            撤销
+          </button>
+          <button id="redoBtn" class="btn ghost" type="button" disabled title="重做 (Ctrl+Shift+Z)" data-i18n="action.redo" data-i18n-title="action.redoTitle">
+            重做
+          </button>
+          <button id="newFileBtn" class="btn ghost" type="button" data-i18n="action.open">打开备份</button>
+          <button id="exportTopBtn" class="btn primary" type="button" disabled data-i18n="action.export">导出配置</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section id="dropzone" class="dropzone" aria-label="导入 HMA-OSS 配置" data-i18n-aria-label="drop.aria">
+        <div class="dropzone-inner">
+          <div class="drop-icon" aria-hidden="true">⇩</div>
+          <h1 data-i18n="drop.title">把 HMA-OSS 配置备份拖进来</h1>
+          <p data-i18n-html="drop.desc">
+            支持 HMA-OSS 的「备份配置」JSON，也支持模块目录里的
+            <code>config.json</code>。文件只在浏览器里处理，不会上传。
+          </p>
+          <div class="dropzone-actions">
+            <button id="pickFileBtn" class="btn primary" type="button" data-i18n="drop.pick">选择 JSON 文件</button>
+            <button id="loadSampleBtn" class="btn ghost" type="button" data-i18n="drop.sample">载入示例</button>
+          </div>
+          <p id="loadError" class="error-text" role="alert" hidden></p>
+          <ul class="feature-list">
+            <li data-i18n="drop.feature1">批量添加 / 删除 7 种应用预设</li>
+            <li data-i18n="drop.feature2">设置预设、额外设置、额外可见应用</li>
+            <li data-i18n="drop.feature3">按应用、按模板、按 HMA 标记选择目标</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="workspace" hidden>
+        <div class="filebar panel">
+          <div class="filebar-main">
+            <div class="fileicon" aria-hidden="true">JSON</div>
+            <div>
+              <div id="fileName" class="file-name">config.json</div>
+              <div id="fileMeta" class="muted small"></div>
+            </div>
+          </div>
+          <div class="filebar-actions">
+            <button id="warningBadge" class="badge warn" type="button" hidden></button>
+            <button id="resetBtn" class="btn ghost small" type="button" data-i18n="action.reset">恢复原文件</button>
+          </div>
+        </div>
+
+        <nav class="tabs" role="tablist" aria-label="编辑器分区" data-i18n-aria-label="tabs.aria">
+          <button class="tab active" type="button" role="tab" data-tab="apps" aria-selected="true" data-i18n="tabs.apps">
+            应用与预设
+          </button>
+          <button class="tab" type="button" role="tab" data-tab="settings" aria-selected="false" data-i18n="tabs.settings">
+            设置预设
+          </button>
+          <button class="tab" type="button" role="tab" data-tab="extra-settings" aria-selected="false" data-i18n="tabs.extraSettings">
+            额外设置
+          </button>
+          <button class="tab" type="button" role="tab" data-tab="extra-apps" aria-selected="false" data-i18n="tabs.extraApps">
+            额外应用
+          </button>
+          <button class="tab" type="button" role="tab" data-tab="export" aria-selected="false" data-i18n="tabs.export">
+            检查与导出
+          </button>
+        </nav>
+
+        <section id="tab-apps" class="tab-panel" role="tabpanel">
+          <div class="two-col">
+            <aside class="panel app-picker">
+              <div class="panel-head">
+                <div>
+                  <h2 data-i18n="apps.title">目标应用</h2>
+                  <p id="selectionSummary" class="muted small"></p>
+                </div>
+                <span id="filteredCount" class="badge"></span>
+              </div>
+
+              <label class="field">
+                <span class="sr-only" data-i18n="apps.searchAria">搜索包名</span>
+                <input id="searchInput" type="search" placeholder="搜索包名…" autocomplete="off" data-i18n-placeholder="apps.searchPlaceholder" />
+              </label>
+
+              <div class="filters">
+                <label class="field">
+                  <span data-i18n="apps.mode">模式</span>
+                  <select id="modeFilter">
+                    <option value="all" data-i18n="apps.modeAll">全部</option>
+                    <option value="blacklist" data-i18n="apps.modeBlacklist">黑名单</option>
+                    <option value="whitelist" data-i18n="apps.modeWhitelist">白名单</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span data-i18n="apps.template">已应用模板</span>
+                  <select id="templateFilter">
+                    <option value="" data-i18n="templateFilter.all">全部模板</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="quick-actions">
+                <button id="selectAllBtn" class="btn ghost small" type="button" data-i18n="apps.selectAll">全选</button>
+                <button id="selectNoneBtn" class="btn ghost small" type="button" data-i18n="apps.selectNone">全不选</button>
+                <button id="invertBtn" class="btn ghost small" type="button" data-i18n="apps.invert">反选</button>
+              </div>
+
+              <div id="appList" class="app-list" role="listbox" aria-multiselectable="true"></div>
+              <p class="hint" data-i18n="apps.hint">
+                默认选中全部已启用应用。点击行可查看并单独编辑该应用；勾选框只影响批量操作。
+              </p>
+            </aside>
+
+            <div class="stack">
+              <section class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2 data-i18n="apps.presetsTitle">应用预设</h2>
+                    <p class="muted small" data-i18n="apps.presetsDesc">
+                      对选中的目标应用批量添加或移除。未知预设会保留但不显示。应用预设是黑名单语义，白名单应用也会隐藏命中的包。
+                    </p>
+                  </div>
+                  <span id="presetSelectedCount" class="badge"></span>
+                </div>
+                <div id="presetGrid" class="preset-grid"></div>
+                <div class="quick-actions">
+                  <button id="clearPresetsBtn" class="btn danger-ghost small" type="button" data-i18n="apps.clearPresets">
+                    清空选中应用的全部应用预设
+                  </button>
+                </div>
+              </section>
+
+              <details id="markerPanel" class="panel marker-panel">
+                <summary>
+                  <span data-i18n="marker.summary">HMA 侧预选（可选）</span>
+                  <span class="muted small" data-i18n="marker.subtitle">用黑名单模板在 HMA 里提前勾选目标</span>
+                </summary>
+                <div class="marker-body">
+                  <p class="note" data-i18n-html="marker.intro">
+                    HMA 导出备份时会删除 <strong>appList 为空</strong>的模板，并移除对应
+                    <code>applyTemplates</code> 引用。所以这里用一个
+                    <strong>不存在的占位包名</strong>让模板非空，实际不会隐藏任何应用。
+                    生成的标记配置会包含当前编辑内容（包括还没导出的修改）。
+                  </p>
+                  <div class="grid-2">
+                    <label class="field">
+                      <span data-i18n="marker.name">标记模板名</span>
+                      <input id="markerName" type="text" autocomplete="off" />
+                    </label>
+                    <label class="field">
+                      <span data-i18n="marker.placeholder">占位包名</span>
+                      <input id="markerPlaceholder" type="text" autocomplete="off" />
+                    </label>
+                  </div>
+                  <div class="quick-actions">
+                    <button id="makeMarkerBtn" class="btn" type="button" data-i18n="marker.make">① 生成标记配置</button>
+                    <button id="selectMarkerBtn" class="btn" type="button" data-i18n="marker.select">② 按标记选择应用</button>
+                    <button id="removeMarkerBtn" class="btn ghost small" type="button" data-i18n="marker.remove">移除标记</button>
+                  </div>
+                  <div id="markerStatus" class="marker-status muted small"></div>
+                  <ol class="steps">
+                    <li data-i18n-html="marker.step1">生成并下载 <code>*.marker.json</code>，在 HMA-OSS 里「还原配置」导入它。</li>
+                    <li data-i18n="marker.step2">在 HMA 里给目标应用勾选这个模板：应用设置 → 模板设置 → 应用模板。</li>
+                    <li data-i18n="marker.step3">从 HMA 再导出备份，回到这里重新载入，点「按标记选择应用」。</li>
+                  </ol>
+                  <p class="hint warn-text" data-i18n="marker.warning">
+                    不要在 HMA 里运行「清除残留配置」，也不要打开这个模板编辑它的应用列表：
+                    占位包不在应用选择器里，保存后会被移除，模板变空就会被清理。
+                    标记模板是黑名单模板，只能被黑名单模式的应用勾选。
+                  </p>
+                </div>
+              </details>
+
+              <section id="appDetailPanel" class="panel detail" hidden>
+                <div class="panel-head">
+                  <div>
+                    <h2 id="detailTitle" data-i18n="detail.title">应用详情</h2>
+                    <p id="detailMeta" class="muted small"></p>
+                  </div>
+                  <button id="detailClose" class="icon-btn" type="button" aria-label="关闭详情" data-i18n-aria-label="detail.close">×</button>
+                </div>
+                <div class="quick-actions">
+                  <button id="detailSelectOnly" class="btn ghost small" type="button" data-i18n="detail.only">
+                    只选中这个应用
+                  </button>
+                </div>
+                <div id="detailBody"></div>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-settings" class="tab-panel" role="tabpanel" hidden>
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 data-i18n="settings.title">设置预设</h2>
+                <p class="muted small" data-i18n="settings.desc">
+                  对选中的目标应用伪装 SettingsProvider 的值。和 HMA 的「设置预设」一致。
+                </p>
+              </div>
+              <span id="settingsPresetSelectedCount" class="badge"></span>
+            </div>
+            <div id="settingsPresetGrid" class="preset-grid"></div>
+            <div class="quick-actions">
+              <button id="clearSettingsPresetsBtn" class="btn danger-ghost small" type="button" data-i18n="settings.clear">
+                清空选中应用的全部设置预设
+              </button>
+            </div>
+          </section>
+          <p class="hint" data-i18n="settings.note">
+            提醒：设置预设会改变目标应用读到的系统设置项，银行类应用可能出现异常；建议先只选中一个应用做小范围测试。
+          </p>
+        </section>
+
+        <section id="tab-extra-settings" class="tab-panel" role="tabpanel" hidden>
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 data-i18n="extraSettings.title">额外设置</h2>
+                <p class="muted small" data-i18n-html="extraSettings.desc">
+                  直接写入 HMA 的 <code>extraSettings.settingsList</code>。同名同库会被替换。
+                </p>
+              </div>
+              <span id="extraSettingsSelectedCount" class="badge"></span>
+            </div>
+            <div class="form-grid extra-setting-form">
+              <label class="field">
+                <span data-i18n="extraSettings.name">设置名</span>
+                <input id="esName" type="text" placeholder="adb_enabled" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span data-i18n="extraSettings.value">值</span>
+                <input id="esValue" type="text" placeholder="0" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span data-i18n="extraSettings.database">数据库</span>
+                <select id="esDb">
+                  <option value="global">global</option>
+                  <option value="secure">secure</option>
+                  <option value="system">system</option>
+                </select>
+              </label>
+              <label class="check">
+                <input id="esNull" type="checkbox" />
+                <span data-i18n="extraSettings.null">值设为 null（让目标应用读不到该项）</span>
+              </label>
+              <label class="check">
+                <input id="esHook" type="checkbox" />
+                <span data-i18n="extraSettings.hook">connectToHook（输入法类设置可能需要）</span>
+              </label>
+            </div>
+            <div class="quick-actions">
+              <button id="esAddBtn" class="btn primary" type="button" data-i18n="extraSettings.add">添加到选中应用</button>
+              <button id="esRemoveBtn" class="btn ghost" type="button" data-i18n="extraSettings.remove">从选中应用移除</button>
+              <button id="esClearBtn" class="btn danger-ghost" type="button" data-i18n="extraSettings.clear">清空选中应用的全部额外设置</button>
+            </div>
+            <h3 class="subhead" data-i18n="extraSettings.tableTitle">选中应用里的额外设置</h3>
+            <div id="extraSettingsTable" class="table-wrap"></div>
+          </section>
+        </section>
+
+        <section id="tab-extra-apps" class="tab-panel" role="tabpanel" hidden>
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 data-i18n="extraApps.title">额外应用</h2>
+                <p class="muted small" data-i18n-html="extraApps.desc">
+                  按每个应用自己的黑/白名单自动写入正确字段：黑名单的“可见”写
+                  <code>extraOppositeAppList</code>，白名单的“可见”写 <code>extraAppList</code>。
+                </p>
+              </div>
+              <span id="extraAppsSelectedCount" class="badge"></span>
+            </div>
+            <label class="field">
+              <span data-i18n="extraApps.label">包名，一行一个或用逗号分隔</span>
+              <textarea id="eaPackages" rows="3" placeholder="com.example.spy&#10;com.example.tool"></textarea>
+            </label>
+            <div class="form-row">
+              <label class="field inline">
+                <span data-i18n="extraApps.type">类型</span>
+                <select id="eaVisibility">
+                  <option value="visible" data-i18n="extraApps.visible">额外可见</option>
+                  <option value="hidden" data-i18n="extraApps.hidden">额外不可见</option>
+                </select>
+              </label>
+              <div class="quick-actions">
+                <button id="eaAddBtn" class="btn primary" type="button" data-i18n="extraApps.add">添加</button>
+                <button id="eaRemoveBtn" class="btn ghost" type="button" data-i18n="extraApps.remove">移除</button>
+                <button id="eaClearBtn" class="btn danger-ghost" type="button" data-i18n="extraApps.clear">清空选中应用</button>
+              </div>
+            </div>
+            <h3 class="subhead" data-i18n="extraApps.tableTitle">选中应用里的额外应用</h3>
+            <div id="extraAppsTable" class="table-wrap"></div>
+          </section>
+        </section>
+
+        <section id="tab-export" class="tab-panel" role="tabpanel" hidden>
+          <div class="two-col export-col">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 data-i18n="export.checkTitle">检查</h2>
+                  <p class="muted small" data-i18n="export.checkDesc">导出前会检查结构，只警告不会自动改你的文件。</p>
+                </div>
+                <span id="validationBadge" class="badge"></span>
+              </div>
+              <div id="validationBox"></div>
+              <h3 class="subhead" data-i18n="export.diffTitle">变更摘要</h3>
+              <div id="diffSummary"></div>
+              <div id="diffList" class="diff-list"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 data-i18n="export.exportTitle">导出</h2>
+                  <p id="exportFileName" class="muted small"></p>
+                </div>
+              </div>
+              <label class="check">
+                <input id="prettyJson" type="checkbox" />
+                <span data-i18n="export.pretty">格式化 JSON（体积更大，便于人工查看；HMA 两种都能导入）</span>
+              </label>
+              <div class="stack-actions">
+                <button id="downloadBtn" class="btn primary" type="button" data-i18n="export.download">下载配置</button>
+                <button id="copyBtn" class="btn ghost" type="button" data-i18n="export.copy">复制 JSON</button>
+                <button id="resetBtn2" class="btn danger-ghost" type="button" data-i18n="export.reset">恢复原文件</button>
+              </div>
+              <div class="note" data-i18n-html="export.note">
+                <strong>导回 HMA-OSS：</strong>
+                主页 → 备份 &amp; 还原 → 还原配置 → 选择文件。保持「还原设置」勾选，应用列表用
+                <strong>覆盖</strong>，不要用「增量」。导入前建议先在 HMA 里再备份一次当前配置。
+              </div>
+            </section>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="wrap footer">
+      <span data-i18n="app.footer1">非官方工具，与 HMA-OSS 作者无关。</span>
+      <span data-i18n="app.footer2">配置只在本地解析；没有后端、没有统计、没有上传。</span>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <input id="fileInput" type="file" accept=".json,application/json" hidden />
+
+    <script src="js/core.js"></script>
+    <script src="js/i18n.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>

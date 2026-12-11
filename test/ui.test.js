@@ -1,0 +1,259 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { JSDOM } = require("jsdom");
+
+const ROOT = path.join(__dirname, "..");
+const HTML = fs.readFileSync(path.join(ROOT, "index.html"), "utf8").replace(
+  /<script\b[^>]*><\/script>/gi,
+  ""
+);
+const I18N = fs.readFileSync(path.join(ROOT, "js", "i18n.js"), "utf8");
+const CORE = fs.readFileSync(path.join(ROOT, "js", "core.js"), "utf8");
+const APP = fs.readFileSync(path.join(ROOT, "js", "app.js"), "utf8");
+const SAMPLE = JSON.parse(
+  fs.readFileSync(path.join(ROOT, "sample", "sample-config.json"), "utf8")
+);
+
+function boot(lang = "zh", navLang) {
+  const url = lang ? "http://localhost/?lang=" + lang : "http://localhost/";
+  const dom = new JSDOM(HTML, {
+    url,
+    runScripts: "outside-only",
+    pretendToBeVisual: true
+  });
+  const w = dom.window;
+  if (navLang) {
+    Object.defineProperty(w.navigator, "language", { value: navLang });
+    Object.defineProperty(w.navigator, "languages", { value: [navLang] });
+  }
+  w.confirm = () => true;
+  w.URL.createObjectURL = () => "blob:test";
+  w.URL.revokeObjectURL = () => {};
+  w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.eval(I18N);
+  w.eval(CORE);
+  w.eval(APP);
+  w.document.dispatchEvent(new w.Event("DOMContentLoaded"));
+  return dom;
+}
+
+function tick(ms = 0) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitFor(predicate, label, timeout = 1500) {
+  const started = Date.now();
+  while (Date.now() - started < timeout) {
+    if (predicate()) return;
+    await tick(20);
+  }
+  throw new Error("等待超时: " + label);
+}
+
+async function loadConfig(dom, cfg, name = "test.json") {
+  const w = dom.window;
+  const file = new w.File([JSON.stringify(cfg)], name, {
+    type: "application/json"
+  });
+  const event = new w.Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "dataTransfer", { value: { files: [file] } });
+  w.document.getElementById("dropzone").dispatchEvent(event);
+  await waitFor(() => !w.document.getElementById("workspace").hidden, "workspace");
+  await waitFor(
+    () => w.document.getElementById("fileName").textContent === name,
+    "file name"
+  );
+  await waitFor(
+    () => w.document.querySelectorAll(".app-row").length === 5,
+    "app rows"
+  );
+}
+
+function cardByTitle(doc, title) {
+  return Array.from(doc.querySelectorAll(".preset-card")).find(
+    (card) => card.querySelector("h3").textContent === title
+  );
+}
+
+function click(dom, selector) {
+  const node = dom.window.document.querySelector(selector);
+  assert.ok(node, "找不到元素 " + selector);
+  node.click();
+}
+
+test("页面启动、拖入配置并渲染应用列表", async () => {
+  const dom = boot();
+  const w = dom.window;
+  const doc = w.document;
+
+  assert.equal(doc.getElementById("workspace").hidden, true);
+  assert.equal(doc.querySelectorAll(".tab").length, 5);
+
+  await loadConfig(dom, SAMPLE);
+
+  assert.equal(doc.getElementById("fileName").textContent, "test.json");
+  assert.equal(doc.querySelectorAll(".app-row").length, 5);
+  assert.equal(doc.querySelectorAll("#presetGrid .preset-card").length, 7);
+  assert.match(doc.getElementById("selectionSummary").textContent, /5 \/ 5/);
+  assert.equal(doc.getElementById("dirtyBadge").hidden, true);
+
+  const chat = Array.from(doc.querySelectorAll(".app-row")).find(
+    (row) => row.dataset.pkg === "com.example.chat"
+  );
+  assert.ok(chat);
+  assert.match(chat.textContent, /黑名单/);
+});
+
+test("批量添加预设、导出摘要、撤销", async () => {
+  const dom = boot();
+  const w = dom.window;
+  const doc = w.document;
+  await loadConfig(dom, SAMPLE);
+
+  const detector = cardByTitle(doc, "检测器应用");
+  assert.match(detector.textContent, /2 \/ 5/);
+  const add = detector.querySelector('button[data-action="add"]');
+  add.click();
+  await tick();
+
+  assert.match(cardByTitle(doc, "检测器应用").textContent, /5 \/ 5/);
+  assert.match(doc.getElementById("toast").textContent, /已更新 3 个应用/);
+  assert.equal(doc.getElementById("dirtyBadge").hidden, false);
+
+  doc.querySelector('.tab[data-tab="export"]').click();
+  assert.equal(doc.querySelectorAll("#diffList .diff-row").length, 3);
+  const chips = Array.from(doc.querySelectorAll("#diffList .chip")).map(
+    (chip) => chip.textContent
+  );
+  assert.ok(chips.includes("+detector_apps"));
+  const metrics = Array.from(doc.querySelectorAll("#diffSummary .metric strong")).map(
+    (node) => node.textContent
+  );
+  assert.deepEqual(metrics, ["3", "3", "5", "5"]);
+
+  doc.querySelector('.tab[data-tab="apps"]').click();
+  doc.getElementById("undoBtn").click();
+  await tick();
+  assert.match(cardByTitle(doc, "检测器应用").textContent, /2 \/ 5/);
+  assert.equal(doc.getElementById("dirtyBadge").hidden, true);
+});
+
+test("白名单应用添加预设会先确认，清空按钮可用", async () => {
+  const dom = boot();
+  const w = dom.window;
+  const doc = w.document;
+  await loadConfig(dom, SAMPLE);
+
+  const detector = () => cardByTitle(doc, "检测器应用");
+  w.confirm = () => false;
+  detector().querySelector('button[data-action="add"]').click();
+  await tick();
+  assert.match(detector().textContent, /2 \/ 5/);
+
+  w.confirm = () => true;
+  detector().querySelector('button[data-action="add"]').click();
+  await tick();
+  assert.match(detector().textContent, /5 \/ 5/);
+
+  doc.getElementById("clearPresetsBtn").click();
+  await tick();
+  assert.match(detector().textContent, /0 \/ 5/);
+});
+
+test("额外设置与额外可见应用可以写入并展示", async () => {
+  const dom = boot();
+  const w = dom.window;
+  const doc = w.document;
+  await loadConfig(dom, SAMPLE);
+
+  doc.querySelector('.tab[data-tab="extra-settings"]').click();
+  doc.getElementById("esName").value = "adb_enabled";
+  doc.getElementById("esValue").value = "0";
+  doc.getElementById("esAddBtn").click();
+  await tick();
+  assert.match(doc.getElementById("extraSettingsTable").textContent, /adb_enabled/);
+  assert.match(doc.getElementById("extraSettingsTable").textContent, /5/);
+
+  doc.querySelector('.tab[data-tab="extra-apps"]').click();
+  doc.getElementById("eaPackages").value = "com.example.spy";
+  doc.getElementById("eaAddBtn").click();
+  await tick();
+  const text = doc.getElementById("extraAppsTable").textContent;
+  assert.match(text, /com\.example\.spy/);
+  assert.match(text, /1/);
+});
+
+test("标记模板下载与按标记选择应用", async () => {
+  const dom = boot();
+  const w = dom.window;
+  const doc = w.document;
+  await loadConfig(dom, SAMPLE);
+
+  let downloaded = null;
+  w.HTMLAnchorElement.prototype.click = function () {
+    downloaded = this.download;
+  };
+
+  const nameInput = doc.getElementById("markerName");
+  nameInput.value = "__test_marker__";
+  nameInput.dispatchEvent(new w.Event("input", { bubbles: true }));
+  doc.getElementById("makeMarkerBtn").click();
+  await tick();
+  assert.equal(downloaded, "test.marker.json");
+  assert.match(doc.getElementById("toast").textContent, /已生成标记配置/);
+
+  const cfg = JSON.parse(JSON.stringify(SAMPLE));
+  cfg.templates["__test_marker__"] = {
+    isWhitelist: false,
+    appList: ["com.test.placeholder"]
+  };
+  cfg.scope["com.example.chat"].applyTemplates.push("__test_marker__");
+  cfg.scope["com.example.bank"].applyTemplates.push("__test_marker__");
+
+  await loadConfig(dom, cfg, "marked.json");
+  nameInput.value = "__test_marker__";
+  nameInput.dispatchEvent(new w.Event("input", { bubbles: true }));
+  doc.getElementById("selectMarkerBtn").click();
+  await tick();
+
+  assert.match(doc.getElementById("selectionSummary").textContent, /2 \/ 5/);
+  assert.match(doc.getElementById("toast").textContent, /已按标记选中 2 个应用/);
+});
+
+test("英文界面、手动语言切换和浏览器语言自动检测", async () => {
+  const en = boot("en");
+  const enDoc = en.window.document;
+  await loadConfig(en, SAMPLE);
+  assert.equal(enDoc.querySelector("#tab-apps .app-picker h2").textContent, "Target apps");
+  assert.match(enDoc.getElementById("selectionSummary").textContent, /Selected 5 \/ 5 enabled apps/);
+  const enCard = cardByTitle(enDoc, "Detector apps");
+  assert.ok(enCard);
+  assert.match(enDoc.getElementById("langBtn").textContent, /中文/);
+
+  enDoc.getElementById("langBtn").click();
+  await tick();
+  assert.equal(enDoc.querySelector("#tab-apps .app-picker h2").textContent, "目标应用");
+  assert.equal(enDoc.documentElement.lang, "zh-CN");
+  assert.match(enDoc.getElementById("langBtn").textContent, /EN/);
+
+  const auto = boot(null, "en-US");
+  await loadConfig(auto, SAMPLE);
+  assert.equal(auto.window.document.querySelector("#tab-apps .app-picker h2").textContent, "Target apps");
+});
+
+test("非法 JSON 会显示错误且不进入编辑器", async () => {
+  const dom = boot();
+  const w = dom.window;
+  const doc = w.document;
+  const file = new w.File(["{not json"], "bad.json", { type: "application/json" });
+  const event = new w.Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "dataTransfer", { value: { files: [file] } });
+  doc.getElementById("dropzone").dispatchEvent(event);
+  await waitFor(() => !doc.getElementById("loadError").hidden, "load error");
+  assert.match(doc.getElementById("loadError").textContent, /JSON 解析失败/);
+  assert.equal(doc.getElementById("workspace").hidden, true);
+});

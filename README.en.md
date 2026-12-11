@@ -1,0 +1,235 @@
+# HMA-OSS Preset Editor
+
+<p align="center"><strong>English</strong> | <a href="README.md">中文</a></p>
+
+A static, offline editor for HMA-OSS config backups. Drop an HMA-OSS JSON backup, batch add or remove app presets, settings presets, extra settings and extra visible apps for enabled target apps, review the diff, then restore the result in HMA-OSS.
+
+- No install, no Root / Shizuku, no backend
+- Configs are parsed locally in your browser and never uploaded
+- One static page, ready for GitHub Pages, works on phones
+- UI follows your browser language (Chinese / English); the top-right button switches manually
+
+![Editor](screenshots/en-editor.png)
+
+> Unofficial tool, not affiliated with the HMA-OSS project. Field names and preset IDs follow `JsonConfig.kt`, `AppPresets.kt` and `SettingsPresets.kt` from the HMA-OSS source.
+
+---
+
+## Features
+
+- **Target selection**
+  - All enabled apps in `scope` are selected by default
+  - Search package names, filter by blacklist/whitelist, filter by applied template
+  - Select all / none / invert, applied to the current filtered result
+  - Preselect targets in HMA with a blacklist template, then use “Select by marker”
+- **App presets**: `detector_apps`, `root_apps`, `xposed`, `sus_apps`, `shizuku_dhizuku`, `custom_rom`, `accessibility_apps`
+- **Settings presets**: `dev_options`, `accessibility`, `input_method`
+- **Extra settings**: any `name=value`, optional `global/secure/system`, `null`, `connectToHook`
+- **Extra apps**: extra visible / extra hidden, written to the correct field for each app's mode
+- **Safety checks**: structure validation, unknown-preset warnings, change summary, per-app diff
+- **Clear actions**: clear all app presets / settings presets / extra settings on selected apps
+- **Bilingual UI**: automatic Chinese/English selection from the browser language, plus a manual toggle
+- **Editing**: undo / redo, reset to loaded file, pretty export, copy JSON
+
+---
+
+## Quick start
+
+### Online
+
+If GitHub Pages is enabled for this repository, open the deployed URL.
+
+### Local
+
+```bash
+# either one
+python3 -m http.server 8080
+# then open http://localhost:8080
+```
+
+You can also open `index.html` directly. Only the “Load sample” button may be blocked by the browser under `file://`; everything else works.
+
+### Basic workflow
+
+1. In HMA-OSS, export a backup: Home → Backup & restore → Backup config.
+2. Drop the JSON into the editor.
+3. In “Apps & presets”, pick target apps (all selected by default) and use “+ Selected / − Selected” on preset cards.
+4. Optionally continue in “Settings presets”, “Extra settings” and “Extra apps”.
+5. Open “Review & export”, check validation and the diff, then download `*.edited.json`.
+6. Move the file to your phone and restore it in HMA-OSS: Home → Backup & restore → Restore config → choose the file.
+
+> Make a fresh HMA backup before importing. Keep “Restore settings” checked and use **Overwrite** for the app list, not “Append”. Append keeps existing app configs, so the editor changes would not apply.
+
+---
+
+## Choosing target apps
+
+Targets are the keys of `scope` (the apps with hiding enabled in HMA); nothing outside `scope` is touched.
+
+Filters:
+
+- **Package search**: package names only, app labels are not resolved.
+- **Mode**: blacklist / whitelist.
+- **Applied template**: only apps whose `applyTemplates` contains the selected template.
+- **Select all / none / invert**: operate on the current filtered result only, so filtered-out apps are not affected.
+
+### HMA-side preselection (marker template)
+
+When exporting a backup, HMA-OSS calls `cleanRemnantsFromConfig()`, which:
+
+- removes templates whose `appList` is empty;
+- removes `scope[].applyTemplates` references to templates that no longer exist.
+
+Therefore a literally empty blacklist template **cannot survive a backup export**, so the editor cannot read that marker. The workaround is a non-installed placeholder package that keeps the template non-empty:
+
+1. In “HMA-side preselection”, keep the default marker name and placeholder (or change them) and click **① Generate marker config**. It is a copy of your **current edits**, including unsaved changes.
+2. Restore the generated `*.marker.json` in HMA-OSS (Overwrite).
+3. In HMA, apply the template to target apps: App settings → Template settings → App templates. It only “hides” a non-installed package, so it has no real effect.
+4. Export another backup from HMA, reload it here, and click **② Select by marker**.
+5. Apply presets, export, and restore the result in HMA.
+
+Notes:
+
+- The marker is a **blacklist template**, so only blacklist-mode apps can apply it.
+- Do not run “Clear leftover configs” in HMA, and do not open the marker template to edit its app list: the placeholder is not in HMA's app picker and will be dropped on save, leaving an empty template that gets cleaned up.
+- If a template with the same name already exists, the editor uses it as-is. If it contains real apps, applying it hides them too; check before using.
+- If you do not need a marker, you can filter with “Applied template” and an existing template instead.
+
+---
+
+## Operations
+
+### App presets
+
+Each card shows “all N / selected M”. Buttons apply only to the selected target apps:
+
+- **+ Selected**: append the preset, skip if already present (idempotent).
+- **− Selected**: remove only this preset, keep the others.
+
+Click a row on the left to inspect and toggle presets for a single app. To remove every app preset at once, use “Clear all app presets on selected apps”.
+
+> HMA's `applyPresets` is **blacklist-style**. Even on a whitelist app, matched packages are hidden rather than treated as a visible list. The editor warns before adding presets to whitelist apps.
+
+| Preset ID | Name |
+| --- | --- |
+| `detector_apps` | Detector apps |
+| `root_apps` | Root managers / root apps |
+| `xposed` | LSPosed / Xposed modules |
+| `sus_apps` | Suspicious apps |
+| `shizuku_dhizuku` | Shizuku / Dhizuku |
+| `custom_rom` | Custom ROM apps |
+| `accessibility_apps` | Accessibility apps |
+
+### Settings presets
+
+| Preset ID | Name |
+| --- | --- |
+| `dev_options` | Developer options |
+| `accessibility` | Accessibility |
+| `input_method` | Input method |
+
+### Extra settings
+
+Writes to `scope[pkg].extraSettings.settingsList`, using the same shape as HMA's `ReplacementItem`:
+
+```json
+{
+  "name": "adb_enabled",
+  "value": "0",
+  "database": "global",
+  "connectToHook": false
+}
+```
+
+- `name` is required; `database` is `global` / `secure` / `system`.
+- `value` is a string; tick “Set value to null” to make the setting unreadable to the target app.
+- Same name + database is replaced, never stacked.
+- The table groups entries by name + database for the selected apps and lets you remove them row by row.
+
+### Extra apps
+
+HMA's two fields invert with the app mode; the editor handles it automatically:
+
+| App mode | Extra visible | Extra hidden |
+| --- | --- | --- |
+| Blacklist | `extraOppositeAppList` | `extraAppList` |
+| Whitelist | `extraAppList` | `extraOppositeAppList` |
+
+Enter package names (one per line or comma-separated), choose “Extra visible / Extra hidden”, then add or remove. “Clear selected apps” clears both lists.
+
+---
+
+## Review & export
+
+- Structural errors block export; warnings (unknown presets, empty templates, duplicates, etc.) never modify the file automatically.
+- “Change summary” shows changed app count, change count and per-app chips (`+detector_apps`, `-xposed`, `~extraSettings`, etc.).
+- Export is minified by default; enable “Pretty-print JSON” for manual review. HMA accepts both.
+- The default output name is `<original>.edited.json`; the original backup is never overwritten.
+- Undo/redo uses snapshots (up to 60 steps). Edits are not persisted after a page refresh.
+
+![Review and export](screenshots/en-export.png)
+
+Phone layout:
+
+![Phone layout](screenshots/en-mobile.png)
+
+---
+
+## Security and privacy
+
+- No backend, no database, no analytics.
+- Files are read with `FileReader`; there are no network requests. The only relative request is `sample/sample-config.json` when you click “Load sample”.
+- Only the language preference is stored in `localStorage`; the config itself is never stored in the browser.
+- No CDN resources are loaded.
+
+---
+
+## Compatibility and limitations
+
+- Targets HMA-OSS `configVersion = 95` (commit `dc74590`); other versions show a warning but can still be edited.
+- Only apps in `scope` are touched; disabled apps and leftover configs are ignored.
+- Blacklist/whitelist mode cannot be switched in the editor (switching swaps the two extra app lists); do that in HMA.
+- Only package names are shown; app labels are not resolved offline.
+- Unknown preset IDs are preserved in the JSON, but HMA may drop them on save; the editor warns.
+- Newly installed apps do not get presets automatically; configure HMA → Settings → Default hiding config for that.
+- Restoring replaces the whole config, so always make a fresh backup first.
+
+---
+
+## Development
+
+```bash
+npm install
+npm test          # core logic + jsdom UI tests
+npm run serve     # http://localhost:8080
+```
+
+Layout:
+
+```text
+index.html
+css/styles.css
+js/core.js        # pure functions, require()-able in Node
+js/i18n.js        # dictionaries, language detection, static text replacement
+js/app.js         # DOM / events / rendering
+sample/           # sample config
+test/             # node:test
+```
+
+Node 20 or newer. `node_modules` is only needed for tests; the static site does not need it.
+
+### Publish to GitHub Pages
+
+```bash
+git init -b main
+git add .
+git commit -m "Initial commit: HMA-OSS preset editor"
+git remote add origin https://github.com/<your-user>/hma-preset-editor.git
+git push -u origin main
+```
+
+Then open **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**. `.github/workflows/pages.yml` deploys on every push to `main` (it publishes `index.html`, `css/`, `js/`, `sample/`, `screenshots/`, `.nojekyll`, the READMEs and `LICENSE`).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
