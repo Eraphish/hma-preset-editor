@@ -86,6 +86,9 @@
           <button class="tab" type="button" role="tab" data-tab="extra-apps" aria-selected="false" data-i18n="tabs.extraApps">
             额外应用
           </button>
+          <button class="tab" type="button" role="tab" data-tab="templates" aria-selected="false" data-i18n="tabs.templates">
+            模板
+          </button>
           <button class="tab" type="button" role="tab" data-tab="export" aria-selected="false" data-i18n="tabs.export">
             检查与导出
           </button>
@@ -317,6 +320,87 @@
             </div>
             <h3 class="subhead" data-i18n="extraApps.tableTitle">选中应用里的额外应用</h3>
             <div id="extraAppsTable" class="table-wrap"></div>
+          </section>
+        </section>
+
+        <section id="tab-templates" class="tab-panel" role="tabpanel" hidden>
+          <div class="two-col templates-col">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 data-i18n="templates.appTitle">应用模板</h2>
+                  <p class="muted small" data-i18n="templates.appDesc">
+                    黑名单模板会隐藏 appList 里的应用；白名单模板只让 appList 里的应用可见。模板模式必须与目标应用一致。
+                  </p>
+                </div>
+                <span id="templatesSelectedCount" class="badge"></span>
+              </div>
+              <div class="new-template-row">
+                <input
+                  id="newAppTemplateName"
+                  type="text"
+                  placeholder="模板名"
+                  autocomplete="off"
+                  data-i18n-placeholder="templates.namePlaceholder"
+                />
+                <select id="newAppTemplateMode">
+                  <option value="blacklist" data-i18n="apps.modeBlacklist">黑名单</option>
+                  <option value="whitelist" data-i18n="apps.modeWhitelist">白名单</option>
+                </select>
+                <button id="createAppTemplateBtn" class="btn primary" type="button" data-i18n="templates.create">
+                  创建
+                </button>
+              </div>
+              <div id="appTemplateList" class="template-list"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 data-i18n="templates.settingsTitle">设置模板</h2>
+                  <p class="muted small" data-i18n="templates.settingsDesc">
+                    设置模板会覆盖目标应用读到的 SettingsProvider 值；同一组设置可以应用到多个应用。
+                  </p>
+                </div>
+                <span id="settingsTemplatesSelectedCount" class="badge"></span>
+              </div>
+              <div class="new-template-row">
+                <input
+                  id="newSettingsTemplateName"
+                  type="text"
+                  placeholder="模板名"
+                  autocomplete="off"
+                  data-i18n-placeholder="templates.namePlaceholder"
+                />
+                <button id="createSettingsTemplateBtn" class="btn primary" type="button" data-i18n="templates.create">
+                  创建
+                </button>
+              </div>
+              <div id="settingsTemplateList" class="template-list"></div>
+            </section>
+          </div>
+
+          <p class="hint" data-i18n="templates.selectionHint">
+            「应用到选中」使用的是「应用与预设」里勾选的目标应用；模板模式必须与目标应用一致。
+          </p>
+
+          <section id="templateEditor" class="panel template-editor" hidden>
+            <div class="panel-head">
+              <div>
+                <h2 id="templateEditorTitle" data-i18n="templates.editTitle">编辑模板</h2>
+                <p id="templateEditorMeta" class="muted small"></p>
+              </div>
+              <button
+                id="templateEditorClose"
+                class="icon-btn"
+                type="button"
+                aria-label="关闭详情"
+                data-i18n-aria-label="detail.close"
+              >
+                ×
+              </button>
+            </div>
+            <div id="templateEditorBody"></div>
           </section>
         </section>
 

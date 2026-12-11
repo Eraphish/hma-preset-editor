@@ -33,6 +33,7 @@
     modeFilter: "all",
     templateFilter: "",
     detailPkg: null,
+    editingTemplate: null,
     activeTab: "apps",
     pretty: false,
     history: [],
@@ -441,6 +442,382 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* 渲染：模板                                                         */
+  /* ------------------------------------------------------------------ */
+
+  function refreshTemplateDependents() {
+    renderTemplateFilter();
+    renderAppList();
+    var selected = selectedPackages();
+    renderAppTemplateList(selected);
+    renderSettingsTemplateList(selected);
+    renderDetail();
+    renderExport();
+    renderFileBar();
+    renderUndoRedo();
+  }
+
+  function renderTemplates() {
+    if (!els.appTemplateList) return;
+    var selected = selectedPackages();
+    els.templatesSelectedCount.textContent = T("apps.presetSelectedBadge", {
+      n: selected.length
+    });
+    els.settingsTemplatesSelectedCount.textContent = T("apps.presetSelectedBadge", {
+      n: selected.length
+    });
+    renderAppTemplateList(selected);
+    renderSettingsTemplateList(selected);
+    renderTemplateEditor();
+  }
+
+  function renderAppTemplateList(selected) {
+    var templates = C.listAppTemplates(state.cfg);
+    clear(els.appTemplateList);
+    if (!templates.length) {
+      els.appTemplateList.appendChild(el("div", "empty", T("templates.empty")));
+      return;
+    }
+    templates.forEach(function (template) {
+      var row = el("div", "template-row");
+      var main = el("div", "template-row-main");
+      var title = el("div", "template-row-title");
+      title.appendChild(el("span", null, template.name));
+      title.appendChild(
+        tag(
+          template.isWhitelist ? T("mode.whitelist") : T("mode.blacklist"),
+          template.isWhitelist ? "mode-whitelist" : "mode-blacklist"
+        )
+      );
+      main.appendChild(title);
+
+      var meta = el("div", "template-row-meta");
+      meta.appendChild(el("span", null, T("templates.appListCount", { n: template.appList.length })));
+      meta.appendChild(el("span", null, T("templates.appliedCount", { n: template.applied })));
+      if (template.mismatched) {
+        meta.appendChild(el("span", "warn-text", T("templates.mismatched", { n: template.mismatched })));
+      }
+      if (!template.appList.length) {
+        meta.appendChild(el("span", "warn-text", T("templates.emptyAppList")));
+      }
+      main.appendChild(meta);
+
+      var actions = el("div", "template-actions");
+      var edit = button(T("templates.edit"), "ghost small");
+      edit.dataset.templateEdit = template.name;
+      var apply = button(T("templates.apply"), "primary small");
+      apply.dataset.templateApply = template.name;
+      apply.disabled = selected.length === 0;
+      var remove = button(T("templates.remove"), "ghost small");
+      remove.dataset.templateRemove = template.name;
+      remove.disabled = selected.length === 0;
+      var del = button(T("templates.delete"), "danger-ghost small");
+      del.dataset.templateDelete = template.name;
+      actions.appendChild(edit);
+      actions.appendChild(apply);
+      actions.appendChild(remove);
+      actions.appendChild(del);
+
+      row.appendChild(main);
+      row.appendChild(actions);
+      els.appTemplateList.appendChild(row);
+    });
+  }
+
+  function renderSettingsTemplateList(selected) {
+    var templates = C.listSettingsTemplates(state.cfg);
+    clear(els.settingsTemplateList);
+    if (!templates.length) {
+      els.settingsTemplateList.appendChild(el("div", "empty", T("templates.emptySettings")));
+      return;
+    }
+    templates.forEach(function (template) {
+      var row = el("div", "template-row");
+      var main = el("div", "template-row-main");
+      var title = el("div", "template-row-title");
+      title.appendChild(el("span", null, template.name));
+      main.appendChild(title);
+
+      var meta = el("div", "template-row-meta");
+      meta.appendChild(el("span", null, T("templates.settingsCount", { n: template.items.length })));
+      meta.appendChild(el("span", null, T("templates.appliedCount", { n: template.applied })));
+      if (!template.items.length) {
+        meta.appendChild(el("span", "warn-text", T("templates.emptySettingsList")));
+      }
+      main.appendChild(meta);
+
+      var actions = el("div", "template-actions");
+      var edit = button(T("templates.edit"), "ghost small");
+      edit.dataset.settingsTemplateEdit = template.name;
+      var apply = button(T("templates.apply"), "primary small");
+      apply.dataset.settingsTemplateApply = template.name;
+      apply.disabled = selected.length === 0;
+      var remove = button(T("templates.remove"), "ghost small");
+      remove.dataset.settingsTemplateRemove = template.name;
+      remove.disabled = selected.length === 0;
+      var del = button(T("templates.delete"), "danger-ghost small");
+      del.dataset.settingsTemplateDelete = template.name;
+      actions.appendChild(edit);
+      actions.appendChild(apply);
+      actions.appendChild(remove);
+      actions.appendChild(del);
+
+      row.appendChild(main);
+      row.appendChild(actions);
+      els.settingsTemplateList.appendChild(row);
+    });
+  }
+
+  function renderTemplateEditor() {
+    var info = state.editingTemplate;
+    if (!info) {
+      els.templateEditor.hidden = true;
+      return;
+    }
+    if (info.type === "app") {
+      var template = C.isObj(state.cfg.templates) ? state.cfg.templates[info.name] : null;
+      if (!C.isObj(template)) {
+        state.editingTemplate = null;
+        els.templateEditor.hidden = true;
+        return;
+      }
+      els.templateEditor.hidden = false;
+      els.templateEditorTitle.textContent = T("templates.editAppTitle");
+      els.templateEditorMeta.textContent = T("templates.editorAppMeta", {
+        apps: C.asArray(template.appList).length,
+        applied: C.listAppTemplates(state.cfg).find(function (x) {
+          return x.name === info.name;
+        }).applied
+      });
+      clear(els.templateEditorBody);
+      buildAppTemplateEditor(info.name, template);
+    } else {
+      var settingsTemplate = C.isObj(state.cfg.settingsTemplates)
+        ? state.cfg.settingsTemplates[info.name]
+        : null;
+      if (!C.isObj(settingsTemplate)) {
+        state.editingTemplate = null;
+        els.templateEditor.hidden = true;
+        return;
+      }
+      els.templateEditor.hidden = false;
+      els.templateEditorTitle.textContent = T("templates.editSettingsTitle");
+      els.templateEditorMeta.textContent = T("templates.editorSettingsMeta", {
+        items: C.asArray(settingsTemplate.settingsList).length,
+        applied: C.listSettingsTemplates(state.cfg).find(function (x) {
+          return x.name === info.name;
+        }).applied
+      });
+      clear(els.templateEditorBody);
+      buildSettingsTemplateEditor(info.name, settingsTemplate);
+    }
+  }
+
+  function templateNameField(value) {
+    var label = el("label", "field");
+    label.appendChild(el("span", null, T("templates.name")));
+    var input = document.createElement("input");
+    input.type = "text";
+    input.id = "tplName";
+    input.value = value;
+    input.autocomplete = "off";
+    label.appendChild(input);
+    return label;
+  }
+
+  function templateModeField(isWhitelist) {
+    var label = el("label", "field");
+    label.appendChild(el("span", null, T("templates.mode")));
+    var select = document.createElement("select");
+    select.id = "tplMode";
+    [
+      ["blacklist", T("apps.modeBlacklist")],
+      ["whitelist", T("apps.modeWhitelist")]
+    ].forEach(function (option) {
+      var node = document.createElement("option");
+      node.value = option[0];
+      node.textContent = option[1];
+      select.appendChild(node);
+    });
+    select.value = isWhitelist ? "whitelist" : "blacklist";
+    label.appendChild(select);
+    return label;
+  }
+
+  function buildAppTemplateEditor(name, template) {
+    var body = els.templateEditorBody;
+    var grid = el("div", "grid-2");
+    grid.appendChild(templateNameField(name));
+    grid.appendChild(templateModeField(!!template.isWhitelist));
+    body.appendChild(grid);
+
+    var listField = el("div", "field");
+    listField.appendChild(el("span", null, T("templates.appList")));
+    var pills = el("div", "pill-list");
+    var appList = C.uniq(C.asArray(template.appList));
+    if (!appList.length) {
+      listField.appendChild(
+        el("p", "hint warn-text", T("templates.emptyAppList"))
+      );
+    } else {
+      appList.forEach(function (pkg) {
+        var pill = el("span", "pill", pkg);
+        var remove = el("button", null, "×");
+        remove.type = "button";
+        remove.dataset.tplRemovePkg = pkg;
+        remove.setAttribute("aria-label", T("detail.removeAria", { name: pkg }));
+        pill.appendChild(remove);
+        pills.appendChild(pill);
+      });
+      listField.appendChild(pills);
+    }
+
+    var addRow = el("div", "form-row");
+    var pkgInput = document.createElement("input");
+    pkgInput.type = "text";
+    pkgInput.id = "tplNewPackage";
+    pkgInput.placeholder = T("templates.packagePlaceholder");
+    pkgInput.autocomplete = "off";
+    var add = button(T("templates.addPackage"), "primary");
+    add.id = "tplAddPackageBtn";
+    var placeholder = button(T("templates.addPlaceholder"), "ghost");
+    placeholder.id = "tplAddPlaceholderBtn";
+    addRow.appendChild(pkgInput);
+    addRow.appendChild(add);
+    addRow.appendChild(placeholder);
+    listField.appendChild(addRow);
+    body.appendChild(listField);
+
+    var actions = el("div", "quick-actions");
+    var apply = button(T("templates.apply"), "primary");
+    apply.id = "tplApplyBtn";
+    apply.disabled = selectedPackages().length === 0;
+    var remove = button(T("templates.remove"), "ghost");
+    remove.id = "tplRemoveBtn";
+    remove.disabled = selectedPackages().length === 0;
+    var del = button(T("templates.delete"), "danger-ghost");
+    del.id = "tplDeleteBtn";
+    actions.appendChild(apply);
+    actions.appendChild(remove);
+    actions.appendChild(del);
+    body.appendChild(actions);
+    body.appendChild(el("p", "hint", T("templates.appEditorHint")));
+  }
+
+  function buildSettingsTemplateEditor(name, template) {
+    var body = els.templateEditorBody;
+    body.appendChild(templateNameField(name));
+
+    var listField = el("div", "field");
+    listField.appendChild(el("span", null, T("templates.settingsList")));
+    var items = C.asArray(template.settingsList).filter(C.isObj);
+    if (!items.length) {
+      listField.appendChild(el("p", "hint warn-text", T("templates.emptySettingsList")));
+    } else {
+      var wrap = el("div", "table-wrap");
+      var table = el("table");
+      var thead = el("thead");
+      var hr = el("tr");
+      ["detail.settingName", "detail.value", "detail.database", ""].forEach(function (key) {
+        hr.appendChild(el("th", null, key ? T(key) : ""));
+      });
+      thead.appendChild(hr);
+      table.appendChild(thead);
+      var tbody = el("tbody");
+      items.forEach(function (item) {
+        var norm = C.normalizeSetting(item);
+        var tr = el("tr");
+        tr.appendChild(el("td", "mono", norm.name));
+        tr.appendChild(el("td", "mono", displayValue(norm.value)));
+        tr.appendChild(el("td", null, norm.database));
+        var td = el("td");
+        var remove = button(T("detail.remove"), "danger-ghost small");
+        remove.dataset.tplSettingRemove = norm.name;
+        remove.dataset.tplSettingDb = norm.database;
+        td.appendChild(remove);
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+      listField.appendChild(wrap);
+    }
+    body.appendChild(listField);
+
+    var form = el("div", "form-grid extra-setting-form");
+    var nameField = el("label", "field");
+    nameField.appendChild(el("span", null, T("extraSettings.name")));
+    var itemName = document.createElement("input");
+    itemName.type = "text";
+    itemName.id = "tplSettingName";
+    itemName.placeholder = "adb_enabled";
+    itemName.autocomplete = "off";
+    nameField.appendChild(itemName);
+    form.appendChild(nameField);
+
+    var valueField = el("label", "field");
+    valueField.appendChild(el("span", null, T("extraSettings.value")));
+    var itemValue = document.createElement("input");
+    itemValue.type = "text";
+    itemValue.id = "tplSettingValue";
+    itemValue.placeholder = "0";
+    itemValue.autocomplete = "off";
+    valueField.appendChild(itemValue);
+    form.appendChild(valueField);
+
+    var dbField = el("label", "field");
+    dbField.appendChild(el("span", null, T("extraSettings.database")));
+    var itemDb = document.createElement("select");
+    itemDb.id = "tplSettingDb";
+    C.DATABASES.forEach(function (db) {
+      var option = document.createElement("option");
+      option.value = db;
+      option.textContent = db;
+      itemDb.appendChild(option);
+    });
+    dbField.appendChild(itemDb);
+    form.appendChild(dbField);
+
+    var nullLabel = el("label", "check");
+    var nullCheck = document.createElement("input");
+    nullCheck.type = "checkbox";
+    nullCheck.id = "tplSettingNull";
+    nullLabel.appendChild(nullCheck);
+    nullLabel.appendChild(el("span", null, T("extraSettings.null")));
+    form.appendChild(nullLabel);
+
+    var hookLabel = el("label", "check");
+    var hookCheck = document.createElement("input");
+    hookCheck.type = "checkbox";
+    hookCheck.id = "tplSettingHook";
+    hookLabel.appendChild(hookCheck);
+    hookLabel.appendChild(el("span", null, T("extraSettings.hook")));
+    form.appendChild(hookLabel);
+
+    body.appendChild(form);
+    var addRow = el("div", "quick-actions");
+    var add = button(T("templates.addSetting"), "primary");
+    add.id = "tplSettingAddBtn";
+    addRow.appendChild(add);
+    body.appendChild(addRow);
+
+    var actions = el("div", "quick-actions");
+    var apply = button(T("templates.apply"), "primary");
+    apply.id = "tplApplyBtn";
+    apply.disabled = selectedPackages().length === 0;
+    var remove = button(T("templates.remove"), "ghost");
+    remove.id = "tplRemoveBtn";
+    remove.disabled = selectedPackages().length === 0;
+    var del = button(T("templates.delete"), "danger-ghost");
+    del.id = "tplDeleteBtn";
+    actions.appendChild(apply);
+    actions.appendChild(remove);
+    actions.appendChild(del);
+    body.appendChild(actions);
+    body.appendChild(el("p", "hint", T("templates.settingsEditorHint")));
+  }
+
+  /* ------------------------------------------------------------------ */
   /* 渲染：标记 / 应用详情                                               */
   /* ------------------------------------------------------------------ */
 
@@ -598,17 +975,65 @@
     appendPillGroup(extraAppsSection, T("detail.hidden"), hidden, false);
     els.detailBody.appendChild(extraAppsSection);
 
-    var templatesSection = detailSection(T("detail.templates"));
-    if (!app.templates.length) {
-      templatesSection.appendChild(el("p", "muted small", T("detail.none")));
+    var appTemplateSection = detailSection(T("detail.appTemplates"));
+    var appTemplates = C.listAppTemplates(state.cfg).filter(function (template) {
+      return template.isWhitelist === app.useWhitelist;
+    });
+    if (!appTemplates.length) {
+      appTemplateSection.appendChild(el("p", "muted small", T("detail.noTemplates")));
     } else {
-      var pills = el("div", "pill-list");
-      app.templates.forEach(function (name) {
-        pills.appendChild(el("span", "pill", name));
+      var appTemplateGrid = el("div", "toggle-grid");
+      appTemplates.forEach(function (template) {
+        var label = el("label", "toggle");
+        var checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = app.templates.indexOf(template.name) >= 0;
+        checkbox.dataset.detailAppTemplate = template.name;
+        var text = el("span", null, template.name);
+        text.appendChild(
+          el("small", null, T("templates.appListCount", { n: template.appList.length }))
+        );
+        label.appendChild(checkbox);
+        label.appendChild(text);
+        appTemplateGrid.appendChild(label);
       });
-      templatesSection.appendChild(pills);
+      appTemplateSection.appendChild(appTemplateGrid);
     }
-    els.detailBody.appendChild(templatesSection);
+    var mismatched = app.templates.filter(function (name) {
+      var template = C.isObj(state.cfg.templates) ? state.cfg.templates[name] : null;
+      return C.isObj(template) && !!template.isWhitelist !== !!app.useWhitelist;
+    }).length;
+    if (mismatched) {
+      appTemplateSection.appendChild(
+        el("p", "hint warn-text", T("detail.mismatchedTemplates", { n: mismatched }))
+      );
+    }
+    els.detailBody.appendChild(appTemplateSection);
+
+    var settingsTemplateSection = detailSection(T("detail.settingsTemplates"));
+    var settingsTemplates = C.listSettingsTemplates(state.cfg);
+    if (!settingsTemplates.length) {
+      settingsTemplateSection.appendChild(el("p", "muted small", T("detail.none")));
+    } else {
+      var settingsTemplateGrid = el("div", "toggle-grid");
+      settingsTemplates.forEach(function (template) {
+        var label = el("label", "toggle");
+        var checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked =
+          C.asArray(state.cfg.scope[app.package].applySettingTemplates).indexOf(template.name) >= 0;
+        checkbox.dataset.detailSettingsTemplate = template.name;
+        var text = el("span", null, template.name);
+        text.appendChild(
+          el("small", null, T("templates.settingsCount", { n: template.items.length }))
+        );
+        label.appendChild(checkbox);
+        label.appendChild(text);
+        settingsTemplateGrid.appendChild(label);
+      });
+      settingsTemplateSection.appendChild(settingsTemplateGrid);
+    }
+    els.detailBody.appendChild(settingsTemplateSection);
   }
 
   function appendPillGroup(parent, title, values, visible) {
@@ -909,6 +1334,7 @@
     renderDetail();
     renderExtraSettings();
     renderExtraApps();
+    renderTemplates();
     renderExport();
     renderUndoRedo();
   }
@@ -1088,6 +1514,258 @@
     if (!pkg) return;
     mutate(function () {
       return C.setExtraApp(state.cfg, [pkg], target, visible, "remove");
+    });
+  }
+
+  function openTemplateEditor(type, name) {
+    state.editingTemplate = { type: type, name: name };
+    renderTemplates();
+    setTimeout(function () {
+      if (els.templateEditor && !els.templateEditor.hidden) {
+        els.templateEditor.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }, 0);
+  }
+
+  function createAppTemplateFromForm() {
+    var name = els.newAppTemplateName.value.trim();
+    var isWhitelist = els.newAppTemplateMode.value === "whitelist";
+    var before = JSON.stringify(state.cfg);
+    var result = C.createAppTemplate(state.cfg, name, isWhitelist);
+    if (!result.ok) {
+      toast(
+        T(result.error === "exists" ? "templates.nameExists" : "templates.nameEmpty"),
+        "error"
+      );
+      return;
+    }
+    pushHistory(before);
+    els.newAppTemplateName.value = "";
+    state.editingTemplate = { type: "app", name: result.name };
+    renderAll();
+    setTimeout(function () {
+      els.templateEditor.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 0);
+    toast(T("templates.created", { name: result.name }), "ok");
+  }
+
+  function createSettingsTemplateFromForm() {
+    var name = els.newSettingsTemplateName.value.trim();
+    var before = JSON.stringify(state.cfg);
+    var result = C.createSettingsTemplate(state.cfg, name);
+    if (!result.ok) {
+      toast(
+        T(result.error === "exists" ? "templates.nameExists" : "templates.nameEmpty"),
+        "error"
+      );
+      return;
+    }
+    pushHistory(before);
+    els.newSettingsTemplateName.value = "";
+    state.editingTemplate = { type: "settings", name: result.name };
+    renderAll();
+    setTimeout(function () {
+      els.templateEditor.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 0);
+    toast(T("templates.created", { name: result.name }), "ok");
+  }
+
+  function renameEditedTemplate() {
+    var info = state.editingTemplate;
+    if (!info) return;
+    var input = els.templateEditorBody.querySelector("#tplName");
+    if (!input) return;
+    var next = input.value.trim();
+    var before = JSON.stringify(state.cfg);
+    var result =
+      info.type === "app"
+        ? C.renameAppTemplate(state.cfg, info.name, next)
+        : C.renameSettingsTemplate(state.cfg, info.name, next);
+    if (!result.ok) {
+      toast(
+        T(result.error === "exists" ? "templates.nameExists" : "templates.nameEmpty"),
+        "error"
+      );
+      renderTemplateEditor();
+      return;
+    }
+    if (!result.changed) return;
+    pushHistory(before);
+    var oldName = info.name;
+    info.name = next;
+    if (state.templateFilter === oldName) state.templateFilter = next;
+    setTimeout(refreshTemplateDependents, 0);
+    toast(T("templates.renamed", { name: next, refs: result.refs }), "ok");
+  }
+
+  function changeEditedTemplateMode() {
+    var info = state.editingTemplate;
+    if (!info || info.type !== "app") return;
+    var select = els.templateEditorBody.querySelector("#tplMode");
+    if (!select) return;
+    var before = JSON.stringify(state.cfg);
+    var result = C.setAppTemplateMode(state.cfg, info.name, select.value === "whitelist");
+    if (!result.ok) {
+      toast(T("templates.missing"), "error");
+      renderTemplateEditor();
+      return;
+    }
+    if (!result.changed) return;
+    pushHistory(before);
+    var template = state.cfg.templates[info.name];
+    els.templateEditorMeta.textContent = T("templates.editorAppMeta", {
+      apps: C.asArray(template.appList).length,
+      applied: C.listAppTemplates(state.cfg).find(function (item) {
+        return item.name === info.name;
+      }).applied
+    });
+    setTimeout(refreshTemplateDependents, 0);
+    toast(T("templates.modeChanged", { n: result.removed }), result.removed ? "" : "ok");
+  }
+
+  function deleteEditedTemplate() {
+    var info = state.editingTemplate;
+    if (!info) return;
+    var confirmKey =
+      info.type === "app" ? "templates.deleteConfirm" : "templates.deleteSettingsConfirm";
+    if (!window.confirm(T(confirmKey, { name: info.name }))) return;
+    var before = JSON.stringify(state.cfg);
+    var result =
+      info.type === "app"
+        ? C.deleteAppTemplate(state.cfg, info.name)
+        : C.deleteSettingsTemplate(state.cfg, info.name);
+    if (!result.ok) {
+      toast(T("templates.missing"), "error");
+      return;
+    }
+    pushHistory(before);
+    state.editingTemplate = null;
+    renderAll();
+    toast(T("templates.deleted", { refs: result.refs }), "ok");
+  }
+
+  function addPackagesToEditedTemplate(packages) {
+    var info = state.editingTemplate;
+    if (!info || info.type !== "app") return;
+    var names = parsePackageInput(packages);
+    if (!names.length) {
+      toast(T("toast.packagesEmpty"), "error");
+      return;
+    }
+    var before = JSON.stringify(state.cfg);
+    var result = C.addAppTemplatePackages(state.cfg, info.name, names);
+    if (!result.ok) {
+      toast(T("templates.missing"), "error");
+      return;
+    }
+    if (!result.changed) {
+      toast(T("toast.noChange"));
+      return;
+    }
+    pushHistory(before);
+    renderAll();
+    toast(T("templates.packagesAdded", { n: result.changed }), "ok");
+  }
+
+  function removePackageFromEditedTemplate(pkg) {
+    var info = state.editingTemplate;
+    if (!info || info.type !== "app") return;
+    var before = JSON.stringify(state.cfg);
+    var result = C.removeAppTemplatePackage(state.cfg, info.name, pkg);
+    if (!result.ok || !result.changed) return;
+    pushHistory(before);
+    renderAll();
+  }
+
+  function addSettingToEditedTemplate() {
+    var info = state.editingTemplate;
+    if (!info || info.type !== "settings") return;
+    var nameInput = els.templateEditorBody.querySelector("#tplSettingName");
+    var valueInput = els.templateEditorBody.querySelector("#tplSettingValue");
+    var dbInput = els.templateEditorBody.querySelector("#tplSettingDb");
+    var nullInput = els.templateEditorBody.querySelector("#tplSettingNull");
+    var hookInput = els.templateEditorBody.querySelector("#tplSettingHook");
+    if (!nameInput || !nameInput.value.trim()) {
+      toast(T("toast.settingsNameEmpty"), "error");
+      return;
+    }
+    var item = {
+      name: nameInput.value.trim(),
+      value: nullInput && nullInput.checked ? null : valueInput.value,
+      database: dbInput.value,
+      connectToHook: !!(hookInput && hookInput.checked)
+    };
+    var before = JSON.stringify(state.cfg);
+    var result = C.addSettingsTemplateItem(state.cfg, info.name, item);
+    if (!result.ok) {
+      toast(T("templates.missing"), "error");
+      return;
+    }
+    if (!result.changed) {
+      toast(T("toast.noChange"));
+      return;
+    }
+    pushHistory(before);
+    renderAll();
+    toast(T("templates.settingAdded"), "ok");
+  }
+
+  function removeSettingFromEditedTemplate(name, database) {
+    var info = state.editingTemplate;
+    if (!info || info.type !== "settings") return;
+    var before = JSON.stringify(state.cfg);
+    var result = C.removeSettingsTemplateItem(state.cfg, info.name, name, database);
+    if (!result.ok || !result.changed) return;
+    pushHistory(before);
+    renderAll();
+  }
+
+  function applyTemplateByName(type, name, action) {
+    var selected = selectedPackages();
+    if (!selected.length) {
+      toast(T("toast.selectApps"));
+      return;
+    }
+    var before = JSON.stringify(state.cfg);
+    var result =
+      type === "app"
+        ? C.applyAppTemplate(state.cfg, selected, name, action)
+        : C.applySettingsTemplate(state.cfg, selected, name, action);
+    if (result.missing) {
+      toast(T("templates.missing"), "error");
+      return;
+    }
+    if (!result.changed) {
+      toast(
+        result.skipped
+          ? T("templates.applySkipped", { changed: 0, skipped: result.skipped })
+          : T("toast.noChange")
+      );
+      return;
+    }
+    pushHistory(before);
+    renderAll();
+    toast(
+      result.skipped
+        ? T("templates.applySkipped", { changed: result.changed, skipped: result.skipped })
+        : T("templates.applyResult", { n: result.changed }),
+      result.skipped ? "" : "ok"
+    );
+  }
+
+  function toggleDetailAppTemplate(name, checked) {
+    var pkg = state.detailPkg;
+    if (!pkg) return;
+    mutate(function () {
+      return C.applyAppTemplate(state.cfg, [pkg], name, checked ? "add" : "remove").changed;
+    });
+  }
+
+  function toggleDetailSettingsTemplate(name, checked) {
+    var pkg = state.detailPkg;
+    if (!pkg) return;
+    mutate(function () {
+      return C.applySettingsTemplate(state.cfg, [pkg], name, checked ? "add" : "remove").changed;
     });
   }
 
@@ -1309,6 +1987,7 @@
     if (name === "export") renderExport();
     if (name === "extra-settings") renderExtraSettings();
     if (name === "extra-apps") renderExtraApps();
+    if (name === "templates") renderTemplates();
   }
 
   /* ------------------------------------------------------------------ */
@@ -1343,6 +2022,20 @@
     els.markerPlaceholder = $("markerPlaceholder");
     els.markerStatus = $("markerStatus");
     els.appDetailPanel = $("appDetailPanel");
+    els.appTemplateList = $("appTemplateList");
+    els.settingsTemplateList = $("settingsTemplateList");
+    els.templatesSelectedCount = $("templatesSelectedCount");
+    els.settingsTemplatesSelectedCount = $("settingsTemplatesSelectedCount");
+    els.newAppTemplateName = $("newAppTemplateName");
+    els.newAppTemplateMode = $("newAppTemplateMode");
+    els.createAppTemplateBtn = $("createAppTemplateBtn");
+    els.newSettingsTemplateName = $("newSettingsTemplateName");
+    els.createSettingsTemplateBtn = $("createSettingsTemplateBtn");
+    els.templateEditor = $("templateEditor");
+    els.templateEditorTitle = $("templateEditorTitle");
+    els.templateEditorMeta = $("templateEditorMeta");
+    els.templateEditorBody = $("templateEditorBody");
+    els.templateEditorClose = $("templateEditorClose");
     els.detailTitle = $("detailTitle");
     els.detailMeta = $("detailMeta");
     els.detailBody = $("detailBody");
@@ -1550,6 +2243,19 @@
       var settingsPreset = event.target.closest("input[data-detail-settings-preset]");
       if (settingsPreset) {
         toggleDetailSettingsPreset(settingsPreset.dataset.detailSettingsPreset, settingsPreset.checked);
+        return;
+      }
+      var appTemplate = event.target.closest("input[data-detail-app-template]");
+      if (appTemplate) {
+        toggleDetailAppTemplate(appTemplate.dataset.detailAppTemplate, appTemplate.checked);
+        return;
+      }
+      var settingsTemplate = event.target.closest("input[data-detail-settings-template]");
+      if (settingsTemplate) {
+        toggleDetailSettingsTemplate(
+          settingsTemplate.dataset.detailSettingsTemplate,
+          settingsTemplate.checked
+        );
       }
     });
     els.detailBody.addEventListener("click", function (event) {
@@ -1613,6 +2319,102 @@
           "remove"
         );
       }, T("toast.extraAppRowRemoved"));
+    });
+
+    els.createAppTemplateBtn.addEventListener("click", createAppTemplateFromForm);
+    els.createSettingsTemplateBtn.addEventListener("click", createSettingsTemplateFromForm);
+    els.newAppTemplateName.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") createAppTemplateFromForm();
+    });
+    els.newSettingsTemplateName.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") createSettingsTemplateFromForm();
+    });
+    els.appTemplateList.addEventListener("click", function (event) {
+      var buttonNode = event.target.closest("button");
+      if (!buttonNode) return;
+      if (buttonNode.dataset.templateEdit) {
+        openTemplateEditor("app", buttonNode.dataset.templateEdit);
+      } else if (buttonNode.dataset.templateApply) {
+        applyTemplateByName("app", buttonNode.dataset.templateApply, "add");
+      } else if (buttonNode.dataset.templateRemove) {
+        applyTemplateByName("app", buttonNode.dataset.templateRemove, "remove");
+      } else if (buttonNode.dataset.templateDelete) {
+        var name = buttonNode.dataset.templateDelete;
+        if (!window.confirm(T("templates.deleteConfirm", { name: name }))) return;
+        var before = JSON.stringify(state.cfg);
+        var result = C.deleteAppTemplate(state.cfg, name);
+        if (!result.ok) return;
+        pushHistory(before);
+        if (state.editingTemplate && state.editingTemplate.name === name) {
+          state.editingTemplate = null;
+        }
+        renderAll();
+        toast(T("templates.deleted", { refs: result.refs }), "ok");
+      }
+    });
+    els.settingsTemplateList.addEventListener("click", function (event) {
+      var buttonNode = event.target.closest("button");
+      if (!buttonNode) return;
+      if (buttonNode.dataset.settingsTemplateEdit) {
+        openTemplateEditor("settings", buttonNode.dataset.settingsTemplateEdit);
+      } else if (buttonNode.dataset.settingsTemplateApply) {
+        applyTemplateByName("settings", buttonNode.dataset.settingsTemplateApply, "add");
+      } else if (buttonNode.dataset.settingsTemplateRemove) {
+        applyTemplateByName("settings", buttonNode.dataset.settingsTemplateRemove, "remove");
+      } else if (buttonNode.dataset.settingsTemplateDelete) {
+        var sname = buttonNode.dataset.settingsTemplateDelete;
+        if (!window.confirm(T("templates.deleteSettingsConfirm", { name: sname }))) return;
+        var sBefore = JSON.stringify(state.cfg);
+        var sResult = C.deleteSettingsTemplate(state.cfg, sname);
+        if (!sResult.ok) return;
+        pushHistory(sBefore);
+        if (state.editingTemplate && state.editingTemplate.name === sname) {
+          state.editingTemplate = null;
+        }
+        renderAll();
+        toast(T("templates.deleted", { refs: sResult.refs }), "ok");
+      }
+    });
+    els.templateEditorClose.addEventListener("click", function () {
+      state.editingTemplate = null;
+      renderTemplates();
+    });
+    els.templateEditorBody.addEventListener("change", function (event) {
+      if (event.target.id === "tplName") {
+        renameEditedTemplate();
+      } else if (event.target.id === "tplMode") {
+        changeEditedTemplateMode();
+      } else if (event.target.id === "tplSettingNull") {
+        var valueInput = els.templateEditorBody.querySelector("#tplSettingValue");
+        if (valueInput) valueInput.disabled = event.target.checked;
+      }
+    });
+    els.templateEditorBody.addEventListener("click", function (event) {
+      var buttonNode = event.target.closest("button");
+      if (!buttonNode) return;
+      var info = state.editingTemplate;
+      if (!info) return;
+      if (buttonNode.id === "tplAddPackageBtn") {
+        var input = els.templateEditorBody.querySelector("#tplNewPackage");
+        if (input) addPackagesToEditedTemplate(input.value);
+      } else if (buttonNode.id === "tplAddPlaceholderBtn") {
+        addPackagesToEditedTemplate(C.DEFAULT_PLACEHOLDER);
+      } else if (buttonNode.dataset.tplRemovePkg) {
+        removePackageFromEditedTemplate(buttonNode.dataset.tplRemovePkg);
+      } else if (buttonNode.id === "tplApplyBtn") {
+        applyTemplateByName(info.type, info.name, "add");
+      } else if (buttonNode.id === "tplRemoveBtn") {
+        applyTemplateByName(info.type, info.name, "remove");
+      } else if (buttonNode.id === "tplDeleteBtn") {
+        deleteEditedTemplate();
+      } else if (buttonNode.id === "tplSettingAddBtn") {
+        addSettingToEditedTemplate();
+      } else if (buttonNode.dataset.tplSettingRemove) {
+        removeSettingFromEditedTemplate(
+          buttonNode.dataset.tplSettingRemove,
+          buttonNode.dataset.tplSettingDb
+        );
+      }
     });
 
     document.querySelectorAll(".tab").forEach(function (tab) {

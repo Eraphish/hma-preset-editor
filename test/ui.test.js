@@ -91,7 +91,7 @@ test("页面启动、拖入配置并渲染应用列表", async () => {
   const doc = w.document;
 
   assert.equal(doc.getElementById("workspace").hidden, true);
-  assert.equal(doc.querySelectorAll(".tab").length, 5);
+  assert.equal(doc.querySelectorAll(".tab").length, 6);
 
   await loadConfig(dom, SAMPLE);
 
@@ -222,6 +222,60 @@ test("标记模板下载与按标记选择应用", async () => {
 
   assert.match(doc.getElementById("selectionSummary").textContent, /2 \/ 5/);
   assert.match(doc.getElementById("toast").textContent, /已按标记选中 2 个应用/);
+});
+
+test("模板：新建、编辑、应用到选中和删除", async () => {
+  const dom = boot();
+  const doc = dom.window.document;
+  await loadConfig(dom, SAMPLE);
+
+  doc.querySelector('.tab[data-tab="templates"]').click();
+  doc.getElementById("newAppTemplateName").value = "测试模板";
+  doc.getElementById("newAppTemplateMode").value = "blacklist";
+  doc.getElementById("createAppTemplateBtn").click();
+  await tick();
+
+  assert.match(doc.getElementById("appTemplateList").textContent, /测试模板/);
+  assert.ok(doc.querySelector("#tplName"));
+
+  doc.querySelector("#tplNewPackage").value = "com.example.hidden";
+  doc.querySelector("#tplAddPackageBtn").click();
+  await tick();
+  assert.match(doc.getElementById("templateEditorBody").textContent, /com\.example\.hidden/);
+
+  doc.querySelector("#tplApplyBtn").click();
+  await tick();
+  assert.match(doc.getElementById("toast").textContent, /4/);
+
+  doc.querySelector('.tab[data-tab="apps"]').click();
+  const chat = Array.from(doc.querySelectorAll(".app-row")).find(
+    (row) => row.dataset.pkg === "com.example.chat"
+  );
+  chat.click();
+  await tick();
+  const appCheckbox = doc.querySelector(
+    'input[data-detail-app-template="测试模板"]'
+  );
+  assert.ok(appCheckbox);
+  assert.equal(appCheckbox.checked, true);
+
+  doc.querySelector('.tab[data-tab="templates"]').click();
+  doc.getElementById("newSettingsTemplateName").value = "测试设置";
+  doc.getElementById("createSettingsTemplateBtn").click();
+  await tick();
+  doc.querySelector("#tplSettingName").value = "adb_enabled";
+  doc.querySelector("#tplSettingValue").value = "0";
+  doc.querySelector("#tplSettingAddBtn").click();
+  await tick();
+  assert.match(doc.getElementById("templateEditorBody").textContent, /adb_enabled/);
+
+  doc.querySelector("#tplApplyBtn").click();
+  await tick();
+  assert.match(doc.getElementById("toast").textContent, /5/);
+
+  doc.querySelector("#tplDeleteBtn").click();
+  await tick();
+  assert.doesNotMatch(doc.getElementById("settingsTemplateList").textContent, /测试设置/);
 });
 
 test("英文界面、手动语言切换和浏览器语言自动检测", async () => {

@@ -964,6 +964,100 @@ button.badge {
   color: var(--danger);
 }
 
+/* ---------- templates ---------- */
+
+.new-template-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.template-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.template-row {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 10px 11px;
+  background: var(--panel-2);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.template-row-main {
+  min-width: 0;
+}
+
+.template-row-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  word-break: break-word;
+}
+
+.template-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.template-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: flex-start;
+  flex: 0 0 auto;
+}
+
+.template-actions .btn {
+  padding: 5px 8px;
+  font-size: 11.5px;
+}
+
+.template-editor {
+  margin-top: 14px;
+  scroll-margin-top: 84px;
+}
+
+.template-editor .form-grid {
+  margin-top: 4px;
+}
+
+.template-editor .pill-list {
+  margin-bottom: 8px;
+}
+
+.template-editor .form-row {
+  margin-top: 0;
+}
+
+.template-editor .form-row input {
+  flex: 1;
+  min-width: 180px;
+}
+
+@media (max-width: 720px) {
+  .new-template-row {
+    grid-template-columns: 1fr;
+  }
+
+  .template-actions {
+    width: 100%;
+  }
+}
+
 /* ---------- tables / forms ---------- */
 
 .table-wrap {

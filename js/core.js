@@ -694,6 +694,325 @@
     });
   }
 
+  function ensureTemplates(cfg) {
+    if (!isObj(cfg.templates)) cfg.templates = {};
+    return cfg.templates;
+  }
+
+  function ensureSettingsTemplates(cfg) {
+    if (!isObj(cfg.settingsTemplates)) cfg.settingsTemplates = {};
+    return cfg.settingsTemplates;
+  }
+
+  function listAppTemplates(cfg) {
+    var templates = isObj(cfg) && isObj(cfg.templates) ? cfg.templates : {};
+    var scope = isObj(cfg) && isObj(cfg.scope) ? cfg.scope : {};
+    return Object.keys(templates)
+      .map(function (name) {
+        var template = isObj(templates[name]) ? templates[name] : {};
+        var appList = uniq(asArray(template.appList));
+        var applied = 0;
+        var mismatched = 0;
+        Object.keys(scope).forEach(function (pkg) {
+          var ac = scope[pkg];
+          if (asArray(ac.applyTemplates).indexOf(name) >= 0) {
+            applied++;
+            if (!!ac.useWhitelist !== !!template.isWhitelist) mismatched++;
+          }
+        });
+        return {
+          name: name,
+          isWhitelist: !!template.isWhitelist,
+          appList: appList,
+          applied: applied,
+          mismatched: mismatched
+        };
+      })
+      .sort(function (a, b) {
+        return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+      });
+  }
+
+  function listSettingsTemplates(cfg) {
+    var templates = isObj(cfg) && isObj(cfg.settingsTemplates) ? cfg.settingsTemplates : {};
+    var scope = isObj(cfg) && isObj(cfg.scope) ? cfg.scope : {};
+    return Object.keys(templates)
+      .map(function (name) {
+        var template = isObj(templates[name]) ? templates[name] : {};
+        var items = asArray(template.settingsList).filter(isObj);
+        var applied = Object.keys(scope).filter(function (pkg) {
+          return asArray(scope[pkg].applySettingTemplates).indexOf(name) >= 0;
+        }).length;
+        return { name: name, items: items, applied: applied };
+      })
+      .sort(function (a, b) {
+        return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+      });
+  }
+
+  function createAppTemplate(cfg, name, isWhitelist) {
+    var next = String(name || "").trim();
+    if (!next) return { ok: false, error: "empty" };
+    var templates = ensureTemplates(cfg);
+    if (templates[next]) return { ok: false, error: "exists" };
+    templates[next] = { isWhitelist: !!isWhitelist, appList: [] };
+    return { ok: true, name: next };
+  }
+
+  function createSettingsTemplate(cfg, name) {
+    var next = String(name || "").trim();
+    if (!next) return { ok: false, error: "empty" };
+    var templates = ensureSettingsTemplates(cfg);
+    if (templates[next]) return { ok: false, error: "exists" };
+    templates[next] = { settingsList: [] };
+    return { ok: true, name: next };
+  }
+
+  function renameAppTemplate(cfg, oldName, newName) {
+    var next = String(newName || "").trim();
+    if (!next) return { ok: false, error: "empty" };
+    var templates = isObj(cfg.templates) ? cfg.templates : {};
+    if (!isObj(templates[oldName])) return { ok: false, error: "missing" };
+    if (next !== oldName && templates[next]) return { ok: false, error: "exists" };
+    if (next === oldName) return { ok: true, changed: false, refs: 0 };
+
+    templates[next] = templates[oldName];
+    delete templates[oldName];
+    var refs = 0;
+    var scope = isObj(cfg.scope) ? cfg.scope : {};
+    Object.keys(scope).forEach(function (pkg) {
+      var ac = scope[pkg];
+      var before = asArray(ac.applyTemplates);
+      var after = before.map(function (value) {
+        return value === oldName ? next : value;
+      });
+      if (!sameArray(before, after)) {
+        ac.applyTemplates = uniq(after);
+        refs++;
+      }
+    });
+    return { ok: true, changed: true, refs: refs };
+  }
+
+  function renameSettingsTemplate(cfg, oldName, newName) {
+    var next = String(newName || "").trim();
+    if (!next) return { ok: false, error: "empty" };
+    var templates = isObj(cfg.settingsTemplates) ? cfg.settingsTemplates : {};
+    if (!isObj(templates[oldName])) return { ok: false, error: "missing" };
+    if (next !== oldName && templates[next]) return { ok: false, error: "exists" };
+    if (next === oldName) return { ok: true, changed: false, refs: 0 };
+
+    templates[next] = templates[oldName];
+    delete templates[oldName];
+    var refs = 0;
+    var scope = isObj(cfg.scope) ? cfg.scope : {};
+    Object.keys(scope).forEach(function (pkg) {
+      var ac = scope[pkg];
+      var before = asArray(ac.applySettingTemplates);
+      var after = before.map(function (value) {
+        return value === oldName ? next : value;
+      });
+      if (!sameArray(before, after)) {
+        ac.applySettingTemplates = uniq(after);
+        refs++;
+      }
+    });
+    return { ok: true, changed: true, refs: refs };
+  }
+
+  function setAppTemplateMode(cfg, name, isWhitelist) {
+    var templates = isObj(cfg.templates) ? cfg.templates : {};
+    var template = templates[name];
+    if (!isObj(template)) return { ok: false, error: "missing" };
+    var changed = !!template.isWhitelist !== !!isWhitelist;
+    template.isWhitelist = !!isWhitelist;
+    var removed = 0;
+    if (changed) {
+      var scope = isObj(cfg.scope) ? cfg.scope : {};
+      Object.keys(scope).forEach(function (pkg) {
+        var ac = scope[pkg];
+        if (
+          !!ac.useWhitelist !== !!isWhitelist &&
+          asArray(ac.applyTemplates).indexOf(name) >= 0
+        ) {
+          ac.applyTemplates = asArray(ac.applyTemplates).filter(function (value) {
+            return value !== name;
+          });
+          removed++;
+        }
+      });
+    }
+    return { ok: true, changed: changed, removed: removed };
+  }
+
+  function deleteAppTemplate(cfg, name) {
+    var templates = isObj(cfg.templates) ? cfg.templates : {};
+    if (!isObj(templates[name])) return { ok: false, error: "missing" };
+    var refs = 0;
+    var scope = isObj(cfg.scope) ? cfg.scope : {};
+    Object.keys(scope).forEach(function (pkg) {
+      var ac = scope[pkg];
+      var before = asArray(ac.applyTemplates);
+      var after = before.filter(function (value) {
+        return value !== name;
+      });
+      if (!sameArray(before, after)) {
+        ac.applyTemplates = after;
+        refs++;
+      }
+    });
+    delete templates[name];
+    return { ok: true, refs: refs };
+  }
+
+  function deleteSettingsTemplate(cfg, name) {
+    var templates = isObj(cfg.settingsTemplates) ? cfg.settingsTemplates : {};
+    if (!isObj(templates[name])) return { ok: false, error: "missing" };
+    var refs = 0;
+    var scope = isObj(cfg.scope) ? cfg.scope : {};
+    Object.keys(scope).forEach(function (pkg) {
+      var ac = scope[pkg];
+      var before = asArray(ac.applySettingTemplates);
+      var after = before.filter(function (value) {
+        return value !== name;
+      });
+      if (!sameArray(before, after)) {
+        ac.applySettingTemplates = after;
+        refs++;
+      }
+    });
+    delete templates[name];
+    return { ok: true, refs: refs };
+  }
+
+  function addAppTemplatePackages(cfg, name, packages) {
+    var templates = isObj(cfg.templates) ? cfg.templates : {};
+    var template = templates[name];
+    if (!isObj(template)) return { ok: false, error: "missing" };
+    var before = uniq(asArray(template.appList));
+    var after = before.slice();
+    asArray(packages).forEach(function (value) {
+      var pkg = String(value || "").trim();
+      if (pkg && after.indexOf(pkg) < 0) after.push(pkg);
+    });
+    template.appList = after;
+    return { ok: true, changed: after.length - before.length, total: after.length };
+  }
+
+  function removeAppTemplatePackage(cfg, name, pkg) {
+    var templates = isObj(cfg.templates) ? cfg.templates : {};
+    var template = templates[name];
+    if (!isObj(template)) return { ok: false, error: "missing" };
+    var before = uniq(asArray(template.appList));
+    var after = before.filter(function (value) {
+      return value !== pkg;
+    });
+    template.appList = after;
+    return { ok: true, changed: before.length !== after.length };
+  }
+
+  function applyAppTemplate(cfg, packages, name, action) {
+    var templates = isObj(cfg.templates) ? cfg.templates : {};
+    var template = templates[name];
+    if (!isObj(template)) return { changed: 0, skipped: 0, missing: true };
+    var scope = isObj(cfg.scope) ? cfg.scope : {};
+    var changed = 0;
+    var skipped = 0;
+    packages.forEach(function (pkg) {
+      var ac = scope[pkg];
+      if (!isObj(ac)) return;
+      if (!!ac.useWhitelist !== !!template.isWhitelist) {
+        skipped++;
+        return;
+      }
+      var before = uniq(asArray(ac.applyTemplates));
+      var after;
+      if (action === "add") {
+        after = before.indexOf(name) >= 0 ? before : before.concat([name]);
+      } else {
+        after = before.filter(function (value) {
+          return value !== name;
+        });
+      }
+      if (!sameArray(before, after)) {
+        ac.applyTemplates = after;
+        changed++;
+      }
+    });
+    return { changed: changed, skipped: skipped, missing: false };
+  }
+
+  function applySettingsTemplate(cfg, packages, name, action) {
+    var templates = isObj(cfg.settingsTemplates) ? cfg.settingsTemplates : {};
+    if (!isObj(templates[name])) return { changed: 0, skipped: 0, missing: true };
+    var scope = isObj(cfg.scope) ? cfg.scope : {};
+    var changed = 0;
+    packages.forEach(function (pkg) {
+      var ac = scope[pkg];
+      if (!isObj(ac)) return;
+      var before = uniq(asArray(ac.applySettingTemplates));
+      var after;
+      if (action === "add") {
+        after = before.indexOf(name) >= 0 ? before : before.concat([name]);
+      } else {
+        after = before.filter(function (value) {
+          return value !== name;
+        });
+      }
+      if (!sameArray(before, after)) {
+        ac.applySettingTemplates = after;
+        changed++;
+      }
+    });
+    return { changed: changed, skipped: 0, missing: false };
+  }
+
+  function addSettingsTemplateItem(cfg, name, item) {
+    var templates = isObj(cfg.settingsTemplates) ? cfg.settingsTemplates : {};
+    var template = templates[name];
+    if (!isObj(template)) return { ok: false, error: "missing" };
+    var norm = normalizeSetting(item);
+    if (!norm.name) return { ok: false, error: "empty" };
+    var before = asArray(template.settingsList).filter(isObj);
+    var after;
+    if (
+      before.some(function (x) {
+        return sameSetting(x, norm);
+      })
+    ) {
+      after = before;
+    } else {
+      after = before.filter(function (x) {
+        var current = normalizeSetting(x);
+        return !(current.name === norm.name && current.database === norm.database);
+      });
+      after.push(clone(norm));
+    }
+    if (sameSettingList(before, after)) {
+      return { ok: true, changed: false };
+    }
+    template.settingsList = after;
+    return { ok: true, changed: true };
+  }
+
+  function removeSettingsTemplateItem(cfg, name, itemName, database) {
+    var templates = isObj(cfg.settingsTemplates) ? cfg.settingsTemplates : {};
+    var template = templates[name];
+    if (!isObj(template)) return { ok: false, error: "missing" };
+    var before = asArray(template.settingsList).filter(isObj);
+    var after = before.filter(function (x) {
+      var norm = normalizeSetting(x);
+      if (norm.name !== itemName) return true;
+      if (database != null && norm.database !== database) return true;
+      return false;
+    });
+    if (sameSettingList(before, after)) {
+      return { ok: true, changed: false };
+    }
+    template.settingsList = after;
+    return { ok: true, changed: true };
+  }
+
   function presetUsage(cfg) {
     var usage = {};
     var unknown = {};
@@ -902,6 +1221,21 @@
     findMarkerApps: findMarkerApps,
     removeMarker: removeMarker,
     templateOptions: templateOptions,
+    listAppTemplates: listAppTemplates,
+    listSettingsTemplates: listSettingsTemplates,
+    createAppTemplate: createAppTemplate,
+    createSettingsTemplate: createSettingsTemplate,
+    renameAppTemplate: renameAppTemplate,
+    renameSettingsTemplate: renameSettingsTemplate,
+    setAppTemplateMode: setAppTemplateMode,
+    deleteAppTemplate: deleteAppTemplate,
+    deleteSettingsTemplate: deleteSettingsTemplate,
+    addAppTemplatePackages: addAppTemplatePackages,
+    removeAppTemplatePackage: removeAppTemplatePackage,
+    applyAppTemplate: applyAppTemplate,
+    applySettingsTemplate: applySettingsTemplate,
+    addSettingsTemplateItem: addSettingsTemplateItem,
+    removeSettingsTemplateItem: removeSettingsTemplateItem,
     presetUsage: presetUsage,
     settingsPresetUsage: settingsPresetUsage,
     diffConfigs: diffConfigs,

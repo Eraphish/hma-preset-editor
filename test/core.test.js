@@ -208,6 +208,93 @@ test("同名白名单模板会被拒绝", () => {
   assert.equal(cfg.templates["白名单"].isWhitelist, true);
 });
 
+test("应用模板：创建、编辑、应用、改名、改模式、删除", () => {
+  const cfg = sample();
+  assert.equal(C.createAppTemplate(cfg, "测试模板", false).ok, true);
+  assert.equal(C.createAppTemplate(cfg, "测试模板", false).error, "exists");
+  assert.equal(C.createAppTemplate(cfg, "  ", false).error, "empty");
+
+  assert.equal(
+    C.addAppTemplatePackages(cfg, "测试模板", ["com.example.a", "com.example.b", "com.example.a"]).changed,
+    2
+  );
+  assert.deepEqual(cfg.templates["测试模板"].appList, ["com.example.a", "com.example.b"]);
+  assert.equal(C.removeAppTemplatePackage(cfg, "测试模板", "com.example.a").changed, true);
+  assert.deepEqual(cfg.templates["测试模板"].appList, ["com.example.b"]);
+
+  const applied = C.applyAppTemplate(cfg, Object.keys(cfg.scope), "测试模板", "add");
+  assert.equal(applied.changed, 4);
+  assert.equal(applied.skipped, 1);
+  assert.equal(cfg.scope["com.example.chat"].applyTemplates.includes("测试模板"), true);
+  assert.equal(cfg.scope["com.example.reader"].applyTemplates.includes("测试模板"), false);
+
+  assert.equal(
+    C.applyAppTemplate(cfg, Object.keys(cfg.scope), "测试模板", "remove").changed,
+    4
+  );
+
+  C.applyAppTemplate(cfg, ["com.example.chat"], "测试模板", "add");
+  const renamed = C.renameAppTemplate(cfg, "测试模板", "改名模板");
+  assert.equal(renamed.ok, true);
+  assert.equal(renamed.refs, 1);
+  assert.equal(cfg.scope["com.example.chat"].applyTemplates.includes("改名模板"), true);
+  assert.equal(cfg.templates["测试模板"], undefined);
+
+  const mode = C.setAppTemplateMode(cfg, "改名模板", true);
+  assert.equal(mode.removed, 1);
+  assert.equal(cfg.scope["com.example.chat"].applyTemplates.includes("改名模板"), false);
+
+  C.applyAppTemplate(cfg, ["com.example.reader"], "改名模板", "add");
+  const deleted = C.deleteAppTemplate(cfg, "改名模板");
+  assert.equal(deleted.refs, 1);
+  assert.equal(cfg.templates["改名模板"], undefined);
+});
+
+test("设置模板：创建、编辑设置项、应用、改名、删除", () => {
+  const cfg = sample();
+  assert.equal(C.createSettingsTemplate(cfg, "测试设置").ok, true);
+  assert.equal(C.createSettingsTemplate(cfg, "测试设置").error, "exists");
+
+  assert.equal(
+    C.addSettingsTemplateItem(cfg, "测试设置", {
+      name: "adb_enabled",
+      value: "0",
+      database: "global"
+    }).changed,
+    true
+  );
+  assert.equal(
+    C.addSettingsTemplateItem(cfg, "测试设置", {
+      name: "adb_enabled",
+      value: "1",
+      database: "global"
+    }).changed,
+    true
+  );
+  assert.equal(C.listSettingsTemplates(cfg).find((x) => x.name === "测试设置").items[0].value, "1");
+
+  const applied = C.applySettingsTemplate(cfg, Object.keys(cfg.scope), "测试设置", "add");
+  assert.equal(applied.changed, Object.keys(cfg.scope).length);
+  assert.equal(
+    cfg.scope["com.example.reader"].applySettingTemplates.includes("测试设置"),
+    true
+  );
+
+  const renamed = C.renameSettingsTemplate(cfg, "测试设置", "改名设置");
+  assert.equal(renamed.refs, Object.keys(cfg.scope).length);
+  assert.equal(
+    cfg.scope["com.example.reader"].applySettingTemplates.includes("改名设置"),
+    true
+  );
+
+  assert.equal(C.removeSettingsTemplateItem(cfg, "改名设置", "adb_enabled", "global").changed, true);
+  assert.deepEqual(cfg.settingsTemplates["改名设置"].settingsList, []);
+
+  const deleted = C.deleteSettingsTemplate(cfg, "改名设置");
+  assert.equal(deleted.refs, Object.keys(cfg.scope).length);
+  assert.equal(cfg.settingsTemplates["改名设置"], undefined);
+});
+
 test("templateOptions 统计应用数量", () => {
   const cfg = sample();
   const options = C.templateOptions(cfg);

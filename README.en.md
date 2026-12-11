@@ -26,6 +26,7 @@ A static, offline editor for HMA-OSS config backups. Drop an HMA-OSS JSON backup
 - **Settings presets**: `dev_options`, `accessibility`, `input_method`
 - **Extra settings**: any `name=value`, optional `global/secure/system`, `null`, `connectToHook`
 - **Extra apps**: extra visible / extra hidden, written to the correct field for each app's mode
+- **Template management**: create app and settings templates in the editor, rename them, change modes, edit appList / settings and apply them to selected apps
 - **Safety checks**: structure validation, unknown-preset warnings, change summary, per-app diff
 - **Clear actions**: clear all app presets / settings presets / extra settings on selected apps
 - **Bilingual UI**: automatic Chinese/English selection from the browser language, plus a manual toggle
@@ -119,6 +120,18 @@ Click a row on the left to inspect and toggle presets for a single app. To remov
 | `shizuku_dhizuku` | Shizuku / Dhizuku |
 | `custom_rom` | Custom ROM apps |
 | `accessibility_apps` | Accessibility apps |
+
+### Templates
+
+The “Templates” tab lets you create and edit templates without preparing them in HMA first.
+
+- **App templates**: a blacklist template hides the packages in `appList`; a whitelist template makes only those packages visible. The template mode must match the target app; mismatched apps are skipped with a notice.
+- **Settings templates**: a reusable set of `SettingsProvider` overrides. Same name + database replaces the previous item.
+- Renaming updates every app's `applyTemplates` / `applySettingTemplates` reference; changing the mode removes references from mismatched apps.
+- Templates with an empty `appList` or empty settings list are removed by HMA on export; use “Add placeholder (marker)” for marker templates.
+- The single-app details panel also lets you toggle app and settings templates directly.
+
+![Template editor](screenshots/en-07-template-editor.png)
 
 ### Settings presets
 
