@@ -35,7 +35,7 @@ jobs:
       - name: Prepare site
         run: |
           mkdir -p _site
-          cp -r index.html css js sample screenshots .nojekyll README.md README.en.md LICENSE _site/
+          cp -r index.html css js sample screenshots .nojekyll README.md README.en.md AGENTS.md LICENSE _site/
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

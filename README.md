@@ -231,6 +231,8 @@ test/             # node:test
 
 需要 Node 22.22+ 或 24.15+（`jsdom@31` 的要求）；`node_modules` 只用于测试，静态站部署不需要。
 
+维护者 / AI 交接：[AGENTS.md](AGENTS.md)（项目结构、HMA 语义、测试、发布和隐私规则）。
+
 ### 发布到 GitHub Pages
 
 ```bash
@@ -241,7 +243,7 @@ git remote add origin https://github.com/<你的用户名>/hma-preset-editor.git
 git push -u origin main
 ```
 
-推送后到仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。工作流 `.github/workflows/pages.yml` 会在 `main` 分支更新时自动部署（只发布 `index.html`、`css/`、`js/`、`sample/`、`screenshots/`、`.nojekyll`、两份 README 和 LICENSE）。
+推送后到仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。工作流 `.github/workflows/pages.yml` 会在 `main` 分支更新时自动部署（只发布 `index.html`、`css/`、`js/`、`sample/`、`screenshots/`、`.nojekyll`、两份 README、`AGENTS.md` 和 LICENSE）。
 
 ## 许可证
 

@@ -231,6 +231,8 @@ test/             # node:test
 
 Node 22.22+ or 24.15+ (required by `jsdom@31`). `node_modules` is only needed for tests; the static site does not need it.
 
+Maintainer / AI handover (Chinese): [AGENTS.md](AGENTS.md) — architecture, HMA semantics, tests, deployment and privacy rules.
+
 ### Publish to GitHub Pages
 
 ```bash
@@ -241,7 +243,7 @@ git remote add origin https://github.com/<your-user>/hma-preset-editor.git
 git push -u origin main
 ```
 
-Then open **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**. `.github/workflows/pages.yml` deploys on every push to `main` (it publishes `index.html`, `css/`, `js/`, `sample/`, `screenshots/`, `.nojekyll`, the READMEs and `LICENSE`).
+Then open **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**. `.github/workflows/pages.yml` deploys on every push to `main` (it publishes `index.html`, `css/`, `js/`, `sample/`, `screenshots/`, `.nojekyll`, the READMEs, `AGENTS.md` and `LICENSE`).
 
 ## License
 
