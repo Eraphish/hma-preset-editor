@@ -216,7 +216,7 @@ sample/           # sample config
 test/             # node:test
 ```
 
-Node 20 or newer. `node_modules` is only needed for tests; the static site does not need it.
+Node 22.22+ or 24.15+ (required by `jsdom@31`). `node_modules` is only needed for tests; the static site does not need it.
 
 ### Publish to GitHub Pages
 

@@ -216,7 +216,7 @@ sample/           # 示例配置
 test/             # node:test
 ```
 
-需要 Node 20 或更高版本。`node_modules` 只用于测试，静态站部署不需要。
+需要 Node 22.22+ 或 24.15+（`jsdom@31` 的要求）；`node_modules` 只用于测试，静态站部署不需要。
 
 ### 发布到 GitHub Pages
 
