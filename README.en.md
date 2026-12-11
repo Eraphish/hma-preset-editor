@@ -37,7 +37,7 @@ A static, offline editor for HMA-OSS config backups. Drop an HMA-OSS JSON backup
 
 ### Online
 
-If GitHub Pages is enabled for this repository, open the deployed URL.
+Live demo: <https://eraphish.github.io/hma-preset-editor/>
 
 ### Local
 

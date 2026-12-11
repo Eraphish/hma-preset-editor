@@ -37,7 +37,7 @@
 
 ### 在线使用
 
-如果仓库已开启 GitHub Pages，直接打开部署地址即可。
+在线地址：<https://eraphish.github.io/hma-preset-editor/>
 
 ### 本地使用
 
