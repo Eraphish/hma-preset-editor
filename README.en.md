@@ -23,6 +23,8 @@ A static, offline editor for HMA-OSS config backups. Drop an HMA-OSS JSON backup
   - Select all / none / invert, applied to the current filtered result
   - Preselect targets in HMA-OSS with a blacklist template, then use “Select by marker”
   - Start from scratch: click “Create blank config”, then add apps by package name (blacklist / whitelist)
+  - Quick add: add target apps in bulk from the built-in banking/finance or Chinese app lists
+- **App info**: offline app names for the community list; enable online completion manually to look up missing names and load icons
 - **App presets**: `detector_apps`, `root_apps`, `xposed`, `sus_apps`, `shizuku_dhizuku`, `custom_rom`, `accessibility_apps`
 - **Settings presets**: `dev_options`, `accessibility`, `input_method`
 - **Extra settings**: any `name=value`, optional `global/secure/system`, `null`, `connectToHook`
@@ -54,6 +56,7 @@ You can also open `index.html` directly. Only the “Load sample” button may b
 ### Basic workflow
 
 If you do not have an HMA-OSS backup yet, click “Create blank config” on the start page, add apps by package name, then continue with the editing and export steps below.
+You can also use “Quick add” to add the banking/finance or Chinese app groups.
 
 1. In HMA-OSS, export a backup: Home → Backup & restore → Backup config.
 2. Drop the JSON into the editor.
@@ -194,9 +197,10 @@ Phone layout:
 ## Security and privacy
 
 - No backend, no database, no analytics.
-- Files are read with `FileReader`; there are no network requests. The only relative request is `sample/sample-config.json` when you click “Load sample”.
+- Offline by default: files are read with `FileReader`; routine reads only request `sample/sample-config.json` when you click “Load sample”.
+- Only after enabling “Fetch app names and icons online” manually are package names in the current config sent to the third-party App-Tracker service to look up names and load icons. This toggle is off by default.
 - Only the language preference is stored in `localStorage`; the config itself is never stored in the browser.
-- No CDN resources are loaded.
+- No analytics scripts or remote fonts are loaded; external resources are not requested by default.
 
 ---
 
@@ -205,10 +209,17 @@ Phone layout:
 - Targets HMA-OSS `configVersion = 95` (commit `dc74590`); other versions show a warning but can still be edited.
 - Only apps in `scope` are touched; disabled apps and leftover configs are ignored.
 - Blacklist/whitelist mode cannot be switched in the editor (switching swaps the two extra app lists); do that in HMA-OSS.
-- Only package names are shown; app labels are not resolved offline.
+- Apps in the built-in list show their names; other apps can use the manual online lookup. Names and icons come from the third-party App-Tracker service and may be incomplete or unavailable.
 - Unknown preset IDs are preserved in the JSON, but HMA-OSS may drop them on save; the editor warns.
 - Newly installed apps do not get presets automatically; configure HMA-OSS → Settings → Default hiding config for that.
 - Restoring replaces the whole config, so always make a fresh backup first.
+
+---
+
+## Data sources
+
+- Chinese app package names, categories and names: the bundled snapshot comes from [mnixry/direct-android-ruleset](https://github.com/mnixry/direct-android-ruleset), updated daily from app-store charts and licensed under AGPL-3.0; the “Banking / finance” group is selected by keywords in app names. Run `node scripts/update-catalog.mjs` to regenerate `js/catalog.js`.
+- Online app name/icon completion: uses the public [App-Tracker](https://github.com/Snipdroid/server) API, disabled by default; availability of the third-party service is not guaranteed by this project.
 
 ---
 
@@ -227,7 +238,9 @@ index.html
 css/styles.css
 js/core.js        # pure functions, require()-able in Node
 js/i18n.js        # dictionaries, language detection, static text replacement
+js/catalog.js     # generated Chinese app lists, categories and names
 js/app.js         # DOM / events / rendering
+scripts/          # data update scripts
 sample/           # sample config
 test/             # node:test
 ```

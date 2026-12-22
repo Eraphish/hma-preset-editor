@@ -1,6 +1,6 @@
 # AI 维护交接文档
 
-> 面向接手这个仓库的 AI / 开发者。文档编写时的版本是提交 `50fda6f`（模板编辑器），31 项测试通过；实际版本以 `git log -1` 为准。
+> 面向接手这个仓库的 AI / 开发者。文档编写时的版本是提交 `50fda6f`（模板编辑器），34 项测试通过；实际版本以 `git log -1` 为准。
 > 项目地址：<https://github.com/Eraphish/hma-preset-editor>
 > 在线编辑器：<https://eraphish.github.io/hma-preset-editor/>
 >
@@ -54,7 +54,9 @@ npm run serve      # http://localhost:8080
 | `css/styles.css` | 全部样式，含暗色模式、手机断点、模板布局 |
 | `js/core.js` | 配置解析、校验、预设、额外设置/应用、模板 CRUD、diff、序列化；**不碰 DOM** |
 | `js/i18n.js` | 中英词典、语言检测、`data-i18n*` 静态替换、单复数 |
+| `js/catalog.js` | 由更新脚本生成的国产应用名单、分类与应用名（来源 direct-android-ruleset，AGPL-3.0） |
 | `js/app.js` | 全局 `state`、渲染、事件、撤销/重做、文件导入导出、标记流程 |
+| `scripts/update-catalog.mjs` | 抓取社区名单并重新生成 `js/catalog.js` |
 | `sample/sample-config.json` | 示例配置，只有 `com.example.*`，不能放真实包名 |
 | `test/core.test.js` | 核心逻辑测试 |
 | `test/i18n.test.js` | 中英键一致性、HTML/JS 用键覆盖、单复数 |
@@ -145,7 +147,7 @@ extraSettings.settingsList    额外设置项
 
 ```text
 解析 / 校验     parseConfig, validateConfig
-从零创建       createEmptyConfig, createAppConfig, isValidPackageName, addApp, removeApp
+从零创建       createEmptyConfig, createAppConfig, isValidPackageName, addApp, addApps, removeApp
 应用信息       getApps, getExtraSettings, extraFieldFor, presetMeta, settingsPresetMeta
 预设           setPreset, setSettingsPreset, clearPresets, presetUsage, settingsPresetUsage
 额外设置       addExtraSetting, removeExtraSetting, clearExtraSettings
@@ -185,7 +187,8 @@ state = {
   editingTemplate,           // {type:"app"|"settings", name}
   activeTab, pretty,
   history: [], future: [],   // 快照，最多 60
-  markerName, markerPlaceholder
+  markerName, markerPlaceholder,
+  onlineMeta, onlineNames, metaBusy, metaRunId // 手动联网补全状态
 }
 ```
 
@@ -287,11 +290,11 @@ npm ci
 npm test
 ```
 
-当前 31 项：
+当前 34 项：
 
-- `core.test.js`：从零创建配置/增删应用、预设、额外设置/应用、模板 CRUD/应用、校验、diff、英文消息
+- `core.test.js`：从零创建配置/增删应用、批量添加、预设、额外设置/应用、模板 CRUD/应用、校验、diff、英文消息
 - `i18n.test.js`：键一致、使用覆盖、单复数
-- `ui.test.js`：载入、从零创建配置并添加/移除应用、批量预设、白名单确认、额外项、标记、模板、英文/切语言、坏 JSON
+- `ui.test.js`：载入、从零创建配置并添加/移除应用、快速添加名单、应用名/联网补全、批量预设、白名单确认、额外项、标记、模板、英文/切语言、坏 JSON
 
 界面测试默认 `?lang=zh`；英文测试单独 `?lang=en` 或改 `navigator.languages`。不要依赖运行环境的浏览器语言。
 
@@ -311,6 +314,7 @@ npm run serve
 - 设置模板：加设置项、应用
 - 额外设置 / 额外应用
 - 导出检查、diff、下载
+- 快速添加银行/国产名单，确认离线应用名，并手动开启一次联网补全
 - 手机宽度 390px 下 6 个 tab 和模板列表
 
 可选：用 Playwright 做真实浏览器回归（本地临时装 `playwright-core`，不要提交）。如果要加 CI 浏览器测试，单独评估 Chromium 下载和运行时间。
@@ -422,23 +426,25 @@ https://github.com/Eraphish/hma-preset-editor/actions/workflows/pages.yml/badge.
 
 这个工具处理的是用户的敏感配置（应用列表、Root/检测器包名）。维护时必须遵守：
 
-1. **绝不提交**真实 HMA-OSS 配置、真实包名、真实截图、导出文件。
+1. **绝不提交**真实 HMA-OSS 配置、用户设备上的真实应用清单、真实截图、导出文件。唯一允许入库的真实包名来自公开维护的 `js/catalog.js`（由更新脚本生成，见第 9 条）。
 2. 示例配置只能使用 `com.example.*`；`ignoredPackagesForPresets` 等字段也要保持空或示例值。
 3. 截图只能来自示例配置；生成前确认画面上没有真实包名。
 4. 仓库里不能出现 token、私钥、密码、邮箱、个人路径。
 5. 工作流只能使用 `${{ secrets.GITHUB_TOKEN }}`，不要把 PAT 写进工作流。
-6. 不引入统计、外部 CDN、远程字体、分析脚本。
+6. 不引入统计、外部 CDN、远程字体、分析脚本。唯一允许的第三方请求是用户手动勾选并确认后的 App-Tracker 名称/图标补全；该功能默认必须关闭，必须保留明示和确认，不能自动发送包名。
 7. `localStorage` 只能存语言偏好，不能存配置。
 8. README / 截图 / 测试数据都不能包含用户设备路径（`/data/misc/...`、`/sdcard/...`）或真实用户名。
+9. `js/catalog.js` 是生成文件，由 `node scripts/update-catalog.mjs` 更新；不要手工改名单。数据来自 AGPL-3.0 的 `mnixry/direct-android-ruleset`，保留来源与许可标注。
 
 提交前扫描：
 
 ```bash
 grep -RInE '/root/|/data/misc|/sdcard|/storage/|ghp_|github_pat_|BEGIN [A-Z ]*PRIVATE KEY|password|secret|api[_-]?key|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' \
-  --exclude-dir=node_modules --exclude-dir=.git --exclude=AGENTS.md .
+  --exclude-dir=node_modules --exclude-dir=.git --exclude=AGENTS.md --exclude=catalog.js .
 ```
 
 - `secrets.GITHUB_TOKEN` 会命中 `secret`，这是正常的，不是泄露。
+- `js/catalog.js` 是公开名单生成文件，可能包含 `secret` 之类的普通单词，扫描时排除。
 - `AGENTS.md` 本身包含示例路径和敏感词，所以扫描命令排除了它；如果以后把它移到别处，记得调整 `--exclude`。
 - 本文档里的路径只是示例，不代表仓库里存在真实用户路径。
 
@@ -460,6 +466,7 @@ done
 
 - 应用预设、设置预设、额外设置、额外应用
 - 从零创建空白配置（新建空白配置 → 添加 / 移除应用）
+- 快速添加银行 / 金融和国产应用名单（`js/catalog.js`），应用列表显示离线应用名；可手动开启联网补全缺失名称和图标
 - 应用模板 / 设置模板的创建、改名、改模式、编辑、应用、删除
 - 单应用详情直接勾选模板
 - HMA-OSS 侧标记模板（占位包）
@@ -471,7 +478,8 @@ done
 - `defaultConfig`（新应用默认隐藏配置）编辑
 - 从“已安装应用列表”里勾选模板的 `appList`（当前只能手输包名；编辑器只知道 `scope`）
 - 黑/白名单模式切换（当前建议去 HMA-OSS 里改）
-- 应用名称解析（离线没有应用标签，只有包名）
+- 应用名称和图标覆盖：离线只能覆盖内置社区名单，其他应用依赖手动联网补全，完整离线元数据暂未接入
+- 大列表性能：快速添加名单后可能有数千个应用，当前仍全量渲染应用列表，UI 重构时考虑分页/虚拟列表
 - 导入/导出单个模板
 - 更多语言（当前 zh/en）
 - Playwright 浏览器级 CI（当前只有 jsdom）
@@ -527,7 +535,7 @@ npm run serve
 ## 13. 当前状态快照
 
 - 文档编写时提交：`50fda6f Add template editor and apply templates to apps`（以 `git log -1` 为准）
-- 测试：31 项通过
+- 测试：34 项通过
 - 目标 HMA-OSS 配置版本：`95`
 - Node：22.22+ / 24.15+（CI 24）
 - 线上：<https://eraphish.github.io/hma-preset-editor/>

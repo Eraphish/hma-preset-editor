@@ -39,8 +39,52 @@
     history: [],
     future: [],
     markerName: C.DEFAULT_MARKER_NAME,
-    markerPlaceholder: C.DEFAULT_PLACEHOLDER
+    markerPlaceholder: C.DEFAULT_PLACEHOLDER,
+    onlineMeta: false,
+    onlineNames: {},
+    metaBusy: false,
+    metaRunId: 0
   };
+
+  var META_API_BASE = "https://apptracker-api.cn1.tiers.top/api";
+
+  function catalogData() {
+    return window.HMA_CATALOG && Array.isArray(window.HMA_CATALOG.lists)
+      ? window.HMA_CATALOG
+      : null;
+  }
+
+  function catalogListLabel(list) {
+    return lang() === "en" && list.en ? list.en : list.zh;
+  }
+
+  function findCatalogList(id) {
+    var catalog = catalogData();
+    if (!catalog) return null;
+    for (var i = 0; i < catalog.lists.length; i++) {
+      if (catalog.lists[i].id === id) return catalog.lists[i];
+    }
+    return null;
+  }
+
+  function appDisplayName(pkg) {
+    if (Object.prototype.hasOwnProperty.call(state.onlineNames, pkg)) {
+      return state.onlineNames[pkg];
+    }
+    var catalog = catalogData();
+    if (
+      catalog &&
+      catalog.names &&
+      Object.prototype.hasOwnProperty.call(catalog.names, pkg)
+    ) {
+      return catalog.names[pkg];
+    }
+    return "";
+  }
+
+  function appIconUrl(pkg) {
+    return META_API_BASE + "/appIcon?packageName=" + encodeURIComponent(pkg);
+  }
 
   var els = {};
   var toastTimer = null;
@@ -124,7 +168,13 @@
     return C.getApps(state.cfg).filter(function (app) {
       if (state.modeFilter !== "all" && app.mode !== state.modeFilter) return false;
       if (state.templateFilter && app.templates.indexOf(state.templateFilter) < 0) return false;
-      if (q && app.package.toLowerCase().indexOf(q) < 0) return false;
+      if (
+        q &&
+        app.package.toLowerCase().indexOf(q) < 0 &&
+        appDisplayName(app.package).toLowerCase().indexOf(q) < 0
+      ) {
+        return false;
+      }
       return true;
     });
   }
@@ -176,6 +226,11 @@
     state.future = [];
     state.detailPkg = null;
     state.editingTemplate = null;
+    state.onlineMeta = false;
+    state.onlineNames = {};
+    state.metaBusy = false;
+    state.metaRunId += 1;
+    if (els.onlineMetaToggle) els.onlineMetaToggle.checked = false;
     state.search = "";
     state.modeFilter = "all";
     state.templateFilter = "";
@@ -336,7 +391,32 @@
       checkbox.dataset.pkg = app.package;
       checkbox.setAttribute("aria-label", T("appList.selectAria", { pkg: app.package }));
 
+      var appName = appDisplayName(app.package);
+      var icon = el("span", "app-icon");
+      var fallback = el(
+        "span",
+        "app-icon-fallback",
+        (appName || app.package).charAt(0).toUpperCase()
+      );
+      icon.appendChild(fallback);
+      if (state.onlineMeta) {
+        var img = document.createElement("img");
+        img.alt = "";
+        img.loading = "lazy";
+        img.decoding = "async";
+        img.addEventListener("load", function () {
+          fallback.hidden = true;
+        });
+        img.addEventListener("error", function () {
+          img.remove();
+          fallback.hidden = false;
+        });
+        img.src = appIconUrl(app.package);
+        icon.appendChild(img);
+      }
+
       var main = el("div", "app-main");
+      if (appName) main.appendChild(el("div", "app-name", appName));
       main.appendChild(el("div", "app-package", app.package));
       var sub = el("div", "app-sub");
       sub.appendChild(
@@ -353,6 +433,7 @@
       main.appendChild(sub);
 
       row.appendChild(checkbox);
+      row.appendChild(icon);
       row.appendChild(main);
       els.appList.appendChild(row);
     });
@@ -882,8 +963,12 @@
       return;
     }
     els.appDetailPanel.hidden = false;
-    els.detailTitle.textContent = pkg;
+    var detailName = appDisplayName(pkg);
+    els.detailTitle.textContent = detailName || pkg;
     clear(els.detailMeta);
+    if (detailName) {
+      els.detailMeta.appendChild(el("span", "mono", pkg));
+    }
     els.detailMeta.appendChild(
       tag(
         app.useWhitelist ? T("mode.whitelist") : T("mode.blacklist"),
@@ -1434,6 +1519,9 @@
       }),
       "ok"
     );
+    if (state.onlineMeta && !appDisplayName(result.name)) {
+      fetchMissingAppNames();
+    }
   }
 
   function removeCurrentApp() {
@@ -1451,6 +1539,188 @@
     state.detailPkg = null;
     renderAll();
     toast(T("toast.appRemoved", { pkg: pkg }), "ok");
+  }
+
+  function renderQuickAddOptions() {
+    var select = els.quickAddCategory;
+    if (!select) return;
+    var previous = select.value;
+    clear(select);
+    var catalog = catalogData();
+    if (!catalog || !catalog.lists.length) {
+      select.disabled = true;
+      els.quickAddBtn.disabled = true;
+      return;
+    }
+    catalog.lists.forEach(function (list) {
+      var option = document.createElement("option");
+      option.value = list.id;
+      option.textContent =
+        catalogListLabel(list) + " (" + C.asArray(list.packages).length + ")";
+      select.appendChild(option);
+    });
+    if (
+      previous &&
+      Array.prototype.some.call(select.options, function (option) {
+        return option.value === previous;
+      })
+    ) {
+      select.value = previous;
+    }
+    select.disabled = false;
+    els.quickAddBtn.disabled = false;
+  }
+
+  function quickAddFromCatalog() {
+    if (!state.cfg) return;
+    var list = findCatalogList(els.quickAddCategory.value);
+    if (!list) return;
+    var useWhitelist = els.newAppMode.value === "whitelist";
+    var listName = catalogListLabel(list);
+    var modeName = useWhitelist ? T("mode.whitelist") : T("mode.blacklist");
+    if (
+      !window.confirm(
+        T("confirm.quickAdd", {
+          name: listName,
+          count: C.asArray(list.packages).length,
+          mode: modeName
+        })
+      )
+    ) {
+      return;
+    }
+    var before = JSON.stringify(state.cfg);
+    var result = C.addApps(state.cfg, list.packages, useWhitelist);
+    if (!result.ok) {
+      toast(T("toast.quickAddFailed"), "error");
+      return;
+    }
+    if (!result.added.length) {
+      toast(T("toast.quickAddNone"));
+      return;
+    }
+    pushHistory(before);
+    state.selected = new Set(result.added);
+    renderAll();
+    toast(
+      T("toast.quickAdded", {
+        added: result.added.length,
+        skipped: result.skipped.length + result.invalid.length
+      }),
+      "ok"
+    );
+    if (
+      state.onlineMeta &&
+      result.added.some(function (pkg) {
+        return !appDisplayName(pkg);
+      })
+    ) {
+      fetchMissingAppNames();
+    }
+  }
+
+  function lookupAppNameOnline(pkg) {
+    if (typeof fetch !== "function") return Promise.resolve("");
+    return fetch(META_API_BASE + "/appInfo?q=" + encodeURIComponent(pkg) + "&per=10")
+      .then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.json();
+      })
+      .then(function (data) {
+        var items = data && Array.isArray(data.items) ? data.items : [];
+        var exact = null;
+        var prefix = null;
+        items.forEach(function (item) {
+          if (!item || !item.appName || !item.packageName) return;
+          if (item.packageName === pkg) {
+            if (!exact) exact = item;
+          } else if (
+            !prefix &&
+            (item.packageName.indexOf(pkg) === 0 || pkg.indexOf(item.packageName) === 0)
+          ) {
+            prefix = item;
+          }
+        });
+        var pick = exact || prefix;
+        return pick ? String(pick.appName).trim() : "";
+      })
+      .catch(function () {
+        return null;
+      });
+  }
+
+  function fetchMissingAppNames() {
+    if (!state.cfg || !state.onlineMeta || state.metaBusy) return;
+    if (typeof fetch !== "function") {
+      toast(T("toast.onlineMetaFailed"), "error");
+      return;
+    }
+    var packages = allPackages().filter(function (pkg) {
+      return !appDisplayName(pkg);
+    });
+    if (!packages.length) {
+      toast(T("toast.onlineMetaNothing"), "ok");
+      return;
+    }
+    state.metaBusy = true;
+    var runId = state.metaRunId + 1;
+    state.metaRunId = runId;
+    var found = 0;
+    var failed = 0;
+    var index = 0;
+    toast(T("toast.onlineMetaStarted"));
+
+    function worker() {
+      if (runId !== state.metaRunId || index >= packages.length) return Promise.resolve();
+      var pkg = packages[index++];
+      return lookupAppNameOnline(pkg).then(function (name) {
+        if (runId !== state.metaRunId) return;
+        if (name === null) {
+          failed++;
+        } else if (name) {
+          state.onlineNames[pkg] = name;
+          found++;
+        }
+        return worker();
+      });
+    }
+
+    var workers = [];
+    for (var i = 0; i < 4; i++) workers.push(worker());
+    Promise.all(workers)
+      .then(function () {
+        if (runId !== state.metaRunId) return;
+        state.metaBusy = false;
+        renderAll();
+        if (found) toast(T("toast.onlineMetaDone", { n: found }), "ok");
+        else if (!failed) toast(T("toast.onlineMetaNoMatch"));
+        else toast(T("toast.onlineMetaFailed"), "error");
+      })
+      .catch(function () {
+        if (runId !== state.metaRunId) return;
+        state.metaBusy = false;
+        toast(T("toast.onlineMetaFailed"), "error");
+      });
+  }
+
+  function handleOnlineMetaChange() {
+    if (!els.onlineMetaToggle.checked) {
+      state.onlineMeta = false;
+      state.metaBusy = false;
+      state.metaRunId += 1;
+      renderAll();
+      toast(T("toast.onlineMetaOff"));
+      return;
+    }
+    if (!window.confirm(T("confirm.onlineMeta"))) {
+      els.onlineMetaToggle.checked = false;
+      return;
+    }
+    state.onlineMeta = true;
+    state.metaBusy = false;
+    state.metaRunId += 1;
+    renderAll();
+    fetchMissingAppNames();
   }
 
   function addExtraSettingFromForm() {
@@ -2082,6 +2352,9 @@
     els.newAppPkg = $("newAppPkg");
     els.newAppMode = $("newAppMode");
     els.addAppBtn = $("addAppBtn");
+    els.quickAddCategory = $("quickAddCategory");
+    els.quickAddBtn = $("quickAddBtn");
+    els.onlineMetaToggle = $("onlineMetaToggle");
     els.presetGrid = $("presetGrid");
     els.presetSelectedCount = $("presetSelectedCount");
     els.settingsPresetGrid = $("settingsPresetGrid");
@@ -2142,6 +2415,7 @@
       I18N.setLang(lang() === "zh" ? "en" : "zh");
       I18N.apply(document);
       updateLangButton();
+      renderQuickAddOptions();
       renderAll();
     });
 
@@ -2154,6 +2428,8 @@
     $("loadSampleBtn").addEventListener("click", loadSample);
     $("newBlankBtn").addEventListener("click", createBlankConfig);
     els.addAppBtn.addEventListener("click", addAppFromForm);
+    els.quickAddBtn.addEventListener("click", quickAddFromCatalog);
+    els.onlineMetaToggle.addEventListener("change", handleOnlineMetaChange);
     els.newAppPkg.addEventListener("keydown", function (event) {
       if (event.key === "Enter") {
         event.preventDefault();
@@ -2528,6 +2804,7 @@
     I18N.init();
     bind();
     updateLangButton();
+    renderQuickAddOptions();
     switchTab("apps");
   });
 })();

@@ -86,6 +86,30 @@ test("从零创建空配置并添加/移除应用", () => {
   assert.deepEqual(cfg.scope["com.example.isolated"], undefined);
 });
 
+test("批量添加应用会去重、跳过已有并报告无效包名", () => {
+  const cfg = C.createEmptyConfig();
+  const result = C.addApps(
+    cfg,
+    ["com.example.a", "com.example.a", "bad name", "com.example.b", " com.example.a "],
+    false
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.changed, 2);
+  assert.deepEqual(result.added, ["com.example.a", "com.example.b"]);
+  assert.deepEqual(result.invalid, ["bad name"]);
+  assert.deepEqual(result.skipped, []);
+  assert.equal(cfg.scope["com.example.a"].useWhitelist, false);
+
+  const again = C.addApps(cfg, ["com.example.a", "com.example.c"], true);
+  assert.deepEqual(again.added, ["com.example.c"]);
+  assert.deepEqual(again.skipped, ["com.example.a"]);
+  assert.equal(cfg.scope["com.example.c"].useWhitelist, true);
+
+  const broken = C.addApps({}, ["com.example.a"]);
+  assert.equal(broken.ok, false);
+  assert.equal(broken.error, "config");
+});
+
 test("给全部应用添加 detector_apps 且可重复执行", () => {
   const cfg = sample();
   const apps = Object.keys(cfg.scope);

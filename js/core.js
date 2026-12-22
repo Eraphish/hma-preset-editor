@@ -508,6 +508,33 @@
     return { ok: true, changed: true, name: pkg };
   }
 
+  function addApps(cfg, packageNames, useWhitelist) {
+    var result = { ok: true, changed: 0, added: [], skipped: [], invalid: [] };
+    if (!isObj(cfg) || !isObj(cfg.scope)) {
+      result.ok = false;
+      result.error = "config";
+      return result;
+    }
+    var seen = new Set();
+    asArray(packageNames).forEach(function (value) {
+      var pkg = value == null ? "" : String(value).trim();
+      if (!pkg || seen.has(pkg)) return;
+      seen.add(pkg);
+      if (!isValidPackageName(pkg)) {
+        result.invalid.push(pkg);
+        return;
+      }
+      if (Object.prototype.hasOwnProperty.call(cfg.scope, pkg)) {
+        result.skipped.push(pkg);
+        return;
+      }
+      cfg.scope[pkg] = createAppConfig(useWhitelist);
+      result.added.push(pkg);
+    });
+    result.changed = result.added.length;
+    return result;
+  }
+
   function removeApp(cfg, packageName) {
     if (!isObj(cfg) || !isObj(cfg.scope)) {
       return { ok: false, error: "config" };
@@ -1283,6 +1310,7 @@
     createAppConfig: createAppConfig,
     isValidPackageName: isValidPackageName,
     addApp: addApp,
+    addApps: addApps,
     removeApp: removeApp,
     setPreset: setPreset,
     setSettingsPreset: setSettingsPreset,

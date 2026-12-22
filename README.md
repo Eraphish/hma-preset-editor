@@ -23,6 +23,8 @@
   - 全选 / 全不选 / 反选（都作用于当前筛选结果）
   - 用 HMA-OSS 里的黑名单模板提前勾选目标，再在编辑器里“按标记选择”
   - 从零创建：点「新建空白配置」，再按包名添加应用（黑名单 / 白名单）
+  - 快速添加：从内置的银行 / 金融或国产应用名单批量加入目标应用
+- **应用信息**：内置社区名单中的应用名；手动开启联网补全后可查询缺失名称并加载图标
 - **应用预设**：`detector_apps`、`root_apps`、`xposed`、`sus_apps`、`shizuku_dhizuku`、`custom_rom`、`accessibility_apps`
 - **设置预设**：`dev_options`、`accessibility`、`input_method`
 - **额外设置**：任意 `name=value`，可选 `global/secure/system`、`null`、`connectToHook`
@@ -54,6 +56,7 @@ python3 -m http.server 8080
 ### 基本流程
 
 如果还没有 HMA-OSS 备份，可以在首页点「新建空白配置」，按包名添加应用后继续下面的编辑和导出。
+也可以直接使用「快速添加」选择银行 / 金融或国产应用分组。
 
 1. 在 HMA-OSS 里导出配置：主页 → 备份 & 还原 → 备份配置。
 2. 把 JSON 拖进编辑器。
@@ -194,9 +197,10 @@ HMA-OSS 的两个字段含义会随黑白名单反转，编辑器会自动处理
 ## 安全与隐私
 
 - 没有后端、没有数据库、没有统计脚本。
-- 文件通过 `FileReader` 在本地读取，不会发网络请求；唯一相对请求是点击「载入示例」时读取同目录的 `sample/sample-config.json`。
+- 默认离线：文件通过 `FileReader` 在本地读取；常规读取只有点击「载入示例」时访问同目录的 `sample/sample-config.json`。
+- 只有手动勾选「联网补全应用名和图标」后，才会把当前配置里的包名发送给第三方 App-Tracker 查询名称，并从其图标接口加载图标；该开关默认关闭。
 - 只把语言偏好写入 `localStorage`，配置本身不会保存到浏览器里。
-- 页面不加载任何 CDN 资源。
+- 页面不加载统计脚本或远程字体；默认不请求外部资源。
 
 ---
 
@@ -205,10 +209,17 @@ HMA-OSS 的两个字段含义会随黑白名单反转，编辑器会自动处理
 - 面向 HMA-OSS 的 `configVersion = 95`（对应仓库提交 `dc74590`）；其它版本会提示，但仍可尝试。
 - 只处理 `scope` 里已启用的应用；未启用、已卸载残留不会动。
 - 不支持在编辑器里切换黑/白名单模式；切换会交换两个额外应用列表，建议在 HMA-OSS 里改。
-- 只显示包名，不解析应用名称（离线环境拿不到应用标签）。
+- 内置名单中的国产应用会显示应用名；其他应用可手动开启联网补全，名称和图标来自第三方 App-Tracker，可能不完整或不可用。
 - 未知预设会保留在 JSON 里，但 HMA-OSS 保存时可能丢弃；编辑器会提示。
 - 新安装的应用不会自动带上预设；需要的话在 HMA-OSS → 设置 → 默认隐藏配置 里配置。
 - 导入会整体覆盖当前配置，请务必先备份。
+
+---
+
+## 数据来源
+
+- 国产应用包名、分类和应用名：内置快照来自 [mnixry/direct-android-ruleset](https://github.com/mnixry/direct-android-ruleset)，每天从应用商店榜单更新，使用 AGPL-3.0；“银行 / 金融”按应用名关键词分组。可运行 `node scripts/update-catalog.mjs` 重新生成 `js/catalog.js`。
+- 应用名和图标在线补全：使用 [App-Tracker](https://github.com/Snipdroid/server) 的公开接口，默认关闭；第三方服务的可用性不由本项目保证。
 
 ---
 
@@ -227,7 +238,9 @@ index.html
 css/styles.css
 js/core.js        # 纯函数，可在 Node 中 require
 js/i18n.js        # 中英词典、语言检测与静态文本替换
+js/catalog.js     # 生成的国产应用名单、分类与应用名（可更新）
 js/app.js         # DOM / 事件 / 渲染
+scripts/          # 数据更新脚本
 sample/           # 示例配置
 test/             # node:test
 ```

@@ -13,6 +13,7 @@ const HTML = fs.readFileSync(path.join(ROOT, "index.html"), "utf8").replace(
 );
 const I18N = fs.readFileSync(path.join(ROOT, "js", "i18n.js"), "utf8");
 const CORE = fs.readFileSync(path.join(ROOT, "js", "core.js"), "utf8");
+const CATALOG = fs.readFileSync(path.join(ROOT, "js", "catalog.js"), "utf8");
 const APP = fs.readFileSync(path.join(ROOT, "js", "app.js"), "utf8");
 const SAMPLE = JSON.parse(
   fs.readFileSync(path.join(ROOT, "sample", "sample-config.json"), "utf8")
@@ -36,6 +37,7 @@ function boot(lang = "zh", navLang) {
   w.HTMLElement.prototype.scrollIntoView = function () {};
   w.eval(I18N);
   w.eval(CORE);
+  w.eval(CATALOG);
   w.eval(APP);
   w.document.dispatchEvent(new w.Event("DOMContentLoaded"));
   return dom;
@@ -138,6 +140,70 @@ test("从零创建空白配置、添加应用并移除", async () => {
   assert.equal(doc.querySelectorAll(".app-row").length, 0);
   assert.equal(doc.getElementById("appDetailPanel").hidden, true);
   assert.match(doc.getElementById("toast").textContent, /已从配置移除/);
+});
+
+test("内置名单可快速添加银行金融应用并显示离线名称", async () => {
+  const dom = boot();
+  const w = dom.window;
+  const doc = w.document;
+  click(dom, "#newBlankBtn");
+
+  const finance = w.HMA_CATALOG.lists.find((list) => list.id === "finance");
+  assert.ok(finance);
+  assert.ok(finance.packages.includes("com.icbc"));
+  assert.ok(w.HMA_CATALOG.lists.find((list) => list.id === "china_apps").packages.includes("com.tencent.mm"));
+
+  doc.getElementById("quickAddCategory").value = "finance";
+  doc.getElementById("quickAddBtn").click();
+  await tick();
+  assert.equal(doc.querySelectorAll(".app-row").length, finance.packages.length);
+  assert.equal(doc.querySelectorAll(".app-row.selected").length, finance.packages.length);
+
+  const icbc = Array.from(doc.querySelectorAll(".app-row")).find(
+    (row) => row.dataset.pkg === "com.icbc"
+  );
+  assert.ok(icbc);
+  assert.match(icbc.textContent, /中国工商银行/);
+  assert.equal(icbc.querySelector(".app-icon-fallback").textContent, "中");
+
+  doc.getElementById("searchInput").value = "工商";
+  doc.getElementById("searchInput").dispatchEvent(new w.Event("input", { bubbles: true }));
+  assert.equal(doc.querySelectorAll(".app-row").length, 1);
+
+  doc.getElementById("undoBtn").click();
+  await tick();
+  assert.equal(doc.querySelectorAll(".app-row").length, 0);
+});
+
+test("开启联网补全后查询缺失应用名并加载图标地址", async () => {
+  const dom = boot();
+  const w = dom.window;
+  const doc = w.document;
+  click(dom, "#newBlankBtn");
+  doc.getElementById("newAppPkg").value = "com.example.fresh";
+  doc.getElementById("addAppBtn").click();
+
+  w.fetch = async (url) => {
+    assert.match(String(url), /\/appInfo\?q=com\.example\.fresh/);
+    return {
+      ok: true,
+      json: async () => ({
+        items: [
+          { packageName: "com.example.other", appName: "Other" },
+          { packageName: "com.example.fresh", appName: "示例应用" }
+        ]
+      })
+    };
+  };
+  doc.getElementById("onlineMetaToggle").checked = true;
+  doc.getElementById("onlineMetaToggle").dispatchEvent(new w.Event("change", { bubbles: true }));
+  await waitFor(
+    () => doc.querySelector(".app-row .app-name")?.textContent === "示例应用",
+    "online app name"
+  );
+  const img = doc.querySelector(".app-row img");
+  assert.ok(img);
+  assert.match(img.getAttribute("src"), /appIcon\?packageName=com\.example\.fresh/);
 });
 
 test("批量添加预设、导出摘要、撤销", async () => {

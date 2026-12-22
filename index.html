@@ -120,6 +120,22 @@
                 <button id="addAppBtn" class="btn primary" type="button" data-i18n="apps.addApp">添加应用</button>
               </div>
 
+              <div class="form-row quick-add-row">
+                <select id="quickAddCategory" aria-label="社区应用名单" data-i18n-aria-label="apps.quickAddAria"></select>
+                <button id="quickAddBtn" class="btn ghost" type="button" data-i18n="apps.quickAdd">快速添加</button>
+              </div>
+              <p class="hint" data-i18n="apps.quickAddHint">
+                从社区维护的国产应用名单按分组添加；已有应用会跳过，模式使用上面的选择。
+              </p>
+
+              <label class="check online-meta">
+                <input id="onlineMetaToggle" type="checkbox" />
+                <span data-i18n="apps.onlineMeta">联网补全应用名和图标</span>
+              </label>
+              <p class="hint" data-i18n="apps.onlineMetaHint">
+                默认不联网。勾选后会把当前配置里的包名发送给 App-Tracker 查询名称，并从它的图标接口加载图标。
+              </p>
+
               <div class="filters">
                 <label class="field">
                   <span data-i18n="apps.mode">模式</span>
@@ -470,6 +486,7 @@
 
     <script src="js/core.js"></script>
     <script src="js/i18n.js"></script>
+    <script src="js/catalog.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>
