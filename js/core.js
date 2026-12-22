@@ -450,6 +450,76 @@
     return { cfg: result.errors.length ? null : cfg, errors: result.errors, warnings: result.warnings };
   }
 
+  function createEmptyConfig() {
+    return {
+      configVersion: KNOWN_CONFIG_VERSION,
+      detailLog: false,
+      errorOnlyLog: false,
+      maxLogSize: 512,
+      forceMountData: true,
+      disableActivityLaunchProtection: false,
+      altAppDataIsolation: false,
+      altVoldAppDataIsolation: false,
+      skipSystemAppDataIsolation: true,
+      defaultConfig: null,
+      ignoredPackagesForPresets: [],
+      templates: {},
+      settingsTemplates: {},
+      disabledHooks: [],
+      scope: {}
+    };
+  }
+
+  function createAppConfig(useWhitelist) {
+    return {
+      useWhitelist: !!useWhitelist,
+      excludeSystemApps: true,
+      hideInstallationSource: false,
+      hideSystemInstallationSource: false,
+      excludeTargetInstallationSource: false,
+      invertActivityLaunchProtection: false,
+      excludeVoldIsolation: false,
+      restrictedZygotePermissions: [],
+      applyTemplates: [],
+      applyPresets: [],
+      applySettingTemplates: [],
+      applySettingsPresets: [],
+      extraSettings: { settingsList: [] },
+      extraAppList: [],
+      extraOppositeAppList: []
+    };
+  }
+
+  function isValidPackageName(name) {
+    return /^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$/.test(name);
+  }
+
+  function addApp(cfg, packageName, useWhitelist) {
+    if (!isObj(cfg) || !isObj(cfg.scope)) {
+      return { ok: false, error: "config" };
+    }
+    var pkg = packageName == null ? "" : String(packageName).trim();
+    if (!pkg) return { ok: false, error: "empty" };
+    if (!isValidPackageName(pkg)) return { ok: false, error: "invalid" };
+    if (Object.prototype.hasOwnProperty.call(cfg.scope, pkg)) {
+      return { ok: false, error: "exists" };
+    }
+    cfg.scope[pkg] = createAppConfig(useWhitelist);
+    return { ok: true, changed: true, name: pkg };
+  }
+
+  function removeApp(cfg, packageName) {
+    if (!isObj(cfg) || !isObj(cfg.scope)) {
+      return { ok: false, error: "config" };
+    }
+    var pkg = packageName == null ? "" : String(packageName).trim();
+    if (!pkg || !Object.prototype.hasOwnProperty.call(cfg.scope, pkg)) {
+      return { ok: false, error: "missing" };
+    }
+    delete cfg.scope[pkg];
+    return { ok: true, changed: true, name: pkg };
+  }
+
   function setPreset(cfg, packages, presetId, action, field) {
     var targetField = field || "applyPresets";
     var changed = 0;
@@ -1209,6 +1279,11 @@
     extraFieldFor: extraFieldFor,
     validateConfig: validateConfig,
     parseConfig: parseConfig,
+    createEmptyConfig: createEmptyConfig,
+    createAppConfig: createAppConfig,
+    isValidPackageName: isValidPackageName,
+    addApp: addApp,
+    removeApp: removeApp,
     setPreset: setPreset,
     setSettingsPreset: setSettingsPreset,
     clearPresets: clearPresets,

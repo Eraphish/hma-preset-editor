@@ -1132,6 +1132,24 @@ td.mono {
   margin: 0;
 }
 
+.add-app-row {
+  margin-top: 10px;
+}
+
+.add-app-row input {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.add-app-row select {
+  flex: 0 0 104px;
+  width: auto;
+}
+
+.add-app-row .btn {
+  flex: 0 0 auto;
+}
+
 /* ---------- export ---------- */
 
 .export-col {

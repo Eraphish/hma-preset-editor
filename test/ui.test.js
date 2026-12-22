@@ -108,6 +108,38 @@ test("页面启动、拖入配置并渲染应用列表", async () => {
   assert.match(chat.textContent, /黑名单/);
 });
 
+test("从零创建空白配置、添加应用并移除", async () => {
+  const dom = boot();
+  const w = dom.window;
+  const doc = w.document;
+
+  click(dom, "#newBlankBtn");
+  assert.equal(doc.getElementById("workspace").hidden, false);
+  assert.equal(doc.getElementById("fileName").textContent, "new-config.json");
+  assert.equal(doc.querySelectorAll(".app-row").length, 0);
+  assert.match(doc.getElementById("fileMeta").textContent, /0 个已启用应用/);
+
+  doc.getElementById("newAppPkg").value = "com.example.fresh";
+  doc.getElementById("newAppMode").value = "whitelist";
+  doc.getElementById("addAppBtn").click();
+  assert.equal(doc.querySelectorAll(".app-row").length, 1);
+  assert.match(doc.querySelector(".app-row").textContent, /com\.example\.fresh/);
+  assert.match(doc.querySelector(".app-row").textContent, /白名单/);
+  assert.match(doc.getElementById("toast").textContent, /已添加应用/);
+  assert.equal(doc.getElementById("dirtyBadge").hidden, false);
+
+  doc.querySelector('.tab[data-tab="export"]').click();
+  assert.match(doc.getElementById("diffList").textContent, /com\.example\.fresh/);
+  doc.querySelector('.tab[data-tab="apps"]').click();
+
+  doc.querySelector(".app-row").click();
+  assert.equal(doc.getElementById("appDetailPanel").hidden, false);
+  doc.getElementById("detailRemoveAppBtn").click();
+  assert.equal(doc.querySelectorAll(".app-row").length, 0);
+  assert.equal(doc.getElementById("appDetailPanel").hidden, true);
+  assert.match(doc.getElementById("toast").textContent, /已从配置移除/);
+});
+
 test("批量添加预设、导出摘要、撤销", async () => {
   const dom = boot();
   const w = dom.window;

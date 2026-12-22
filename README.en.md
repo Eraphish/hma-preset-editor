@@ -22,6 +22,7 @@ A static, offline editor for HMA-OSS config backups. Drop an HMA-OSS JSON backup
   - Search package names, filter by blacklist/whitelist, filter by applied template
   - Select all / none / invert, applied to the current filtered result
   - Preselect targets in HMA-OSS with a blacklist template, then use “Select by marker”
+  - Start from scratch: click “Create blank config”, then add apps by package name (blacklist / whitelist)
 - **App presets**: `detector_apps`, `root_apps`, `xposed`, `sus_apps`, `shizuku_dhizuku`, `custom_rom`, `accessibility_apps`
 - **Settings presets**: `dev_options`, `accessibility`, `input_method`
 - **Extra settings**: any `name=value`, optional `global/secure/system`, `null`, `connectToHook`
@@ -51,6 +52,8 @@ python3 -m http.server 8080
 You can also open `index.html` directly. Only the “Load sample” button may be blocked by the browser under `file://`; everything else works.
 
 ### Basic workflow
+
+If you do not have an HMA-OSS backup yet, click “Create blank config” on the start page, add apps by package name, then continue with the editing and export steps below.
 
 1. In HMA-OSS, export a backup: Home → Backup & restore → Backup config.
 2. Drop the JSON into the editor.

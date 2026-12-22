@@ -1,6 +1,6 @@
 # AI 维护交接文档
 
-> 面向接手这个仓库的 AI / 开发者。文档编写时的版本是提交 `50fda6f`（模板编辑器），29 项测试通过；实际版本以 `git log -1` 为准。
+> 面向接手这个仓库的 AI / 开发者。文档编写时的版本是提交 `50fda6f`（模板编辑器），31 项测试通过；实际版本以 `git log -1` 为准。
 > 项目地址：<https://github.com/Eraphish/hma-preset-editor>
 > 在线编辑器：<https://eraphish.github.io/hma-preset-editor/>
 >
@@ -145,6 +145,7 @@ extraSettings.settingsList    额外设置项
 
 ```text
 解析 / 校验     parseConfig, validateConfig
+从零创建       createEmptyConfig, createAppConfig, isValidPackageName, addApp, removeApp
 应用信息       getApps, getExtraSettings, extraFieldFor, presetMeta, settingsPresetMeta
 预设           setPreset, setSettingsPreset, clearPresets, presetUsage, settingsPresetUsage
 额外设置       addExtraSetting, removeExtraSetting, clearExtraSettings
@@ -286,11 +287,11 @@ npm ci
 npm test
 ```
 
-当前 29 项：
+当前 31 项：
 
-- `core.test.js`：预设、额外设置/应用、模板 CRUD/应用、校验、diff、英文消息
+- `core.test.js`：从零创建配置/增删应用、预设、额外设置/应用、模板 CRUD/应用、校验、diff、英文消息
 - `i18n.test.js`：键一致、使用覆盖、单复数
-- `ui.test.js`：载入、批量预设、白名单确认、额外项、标记、模板、英文/切语言、坏 JSON
+- `ui.test.js`：载入、从零创建配置并添加/移除应用、批量预设、白名单确认、额外项、标记、模板、英文/切语言、坏 JSON
 
 界面测试默认 `?lang=zh`；英文测试单独 `?lang=en` 或改 `navigator.languages`。不要依赖运行环境的浏览器语言。
 
@@ -458,6 +459,7 @@ done
 已实现：
 
 - 应用预设、设置预设、额外设置、额外应用
+- 从零创建空白配置（新建空白配置 → 添加 / 移除应用）
 - 应用模板 / 设置模板的创建、改名、改模式、编辑、应用、删除
 - 单应用详情直接勾选模板
 - HMA-OSS 侧标记模板（占位包）
@@ -525,7 +527,7 @@ npm run serve
 ## 13. 当前状态快照
 
 - 文档编写时提交：`50fda6f Add template editor and apply templates to apps`（以 `git log -1` 为准）
-- 测试：29 项通过
+- 测试：31 项通过
 - 目标 HMA-OSS 配置版本：`95`
 - Node：22.22+ / 24.15+（CI 24）
 - 线上：<https://eraphish.github.io/hma-preset-editor/>

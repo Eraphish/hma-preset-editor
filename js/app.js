@@ -159,29 +159,44 @@
       return;
     }
 
-    state.originalCfg = C.clone(parsed.cfg);
-    state.cfg = C.clone(parsed.cfg);
+    openConfig(parsed.cfg, name);
+    if (parsed.warnings.length) {
+      toast(T("toast.loadedWarnings", { n: parsed.warnings.length }), "");
+    } else {
+      toast(T("toast.loadedApps", { n: Object.keys(parsed.cfg.scope).length }), "ok");
+    }
+  }
+
+  function openConfig(cfg, name) {
+    state.originalCfg = C.clone(cfg);
+    state.cfg = C.clone(cfg);
     state.fileName = name || "config.json";
-    state.selected = new Set(Object.keys(parsed.cfg.scope));
+    state.selected = new Set(Object.keys(cfg.scope));
     state.history = [];
     state.future = [];
     state.detailPkg = null;
+    state.editingTemplate = null;
     state.search = "";
     state.modeFilter = "all";
     state.templateFilter = "";
     els.searchInput.value = "";
     els.modeFilter.value = "all";
+    els.newAppPkg.value = "";
+    els.newAppMode.value = "blacklist";
     els.fileInput.value = "";
     els.dropzone.hidden = true;
     els.workspace.hidden = false;
     els.loadError.hidden = true;
     switchTab("apps");
     renderAll();
-    if (parsed.warnings.length) {
-      toast(T("toast.loadedWarnings", { n: parsed.warnings.length }), "");
-    } else {
-      toast(T("toast.loadedApps", { n: Object.keys(parsed.cfg.scope).length }), "ok");
+  }
+
+  function createBlankConfig() {
+    if (state.cfg && isDirty() && !window.confirm(T("confirm.discard"))) {
+      return;
     }
+    openConfig(C.createEmptyConfig(), "new-config.json");
+    toast(T("toast.newConfig"), "ok");
   }
 
   function readFile(file) {
@@ -1388,6 +1403,56 @@
     }, T("toast.presetUpdated", { name: meta ? presetLabel(meta) : id }));
   }
 
+  function addAppFromForm() {
+    if (!state.cfg) return;
+    var pkg = els.newAppPkg.value.trim();
+    if (!pkg) {
+      toast(T("toast.appPackageEmpty"), "error");
+      els.newAppPkg.focus();
+      return;
+    }
+    var useWhitelist = els.newAppMode.value === "whitelist";
+    var before = JSON.stringify(state.cfg);
+    var result = C.addApp(state.cfg, pkg, useWhitelist);
+    if (!result.ok) {
+      var key = "toast.appAddFailed";
+      if (result.error === "empty") key = "toast.appPackageEmpty";
+      else if (result.error === "invalid") key = "toast.appPackageInvalid";
+      else if (result.error === "exists") key = "toast.appExists";
+      toast(T(key), "error");
+      els.newAppPkg.focus();
+      return;
+    }
+    pushHistory(before);
+    state.selected.add(result.name);
+    els.newAppPkg.value = "";
+    renderAll();
+    toast(
+      T("toast.appAdded", {
+        pkg: result.name,
+        mode: useWhitelist ? T("mode.whitelist") : T("mode.blacklist")
+      }),
+      "ok"
+    );
+  }
+
+  function removeCurrentApp() {
+    var pkg = state.detailPkg;
+    if (!pkg) return;
+    if (!window.confirm(T("confirm.removeApp", { pkg: pkg }))) return;
+    var before = JSON.stringify(state.cfg);
+    var result = C.removeApp(state.cfg, pkg);
+    if (!result.ok) {
+      toast(T("toast.appRemoveFailed"), "error");
+      return;
+    }
+    pushHistory(before);
+    state.selected.delete(pkg);
+    state.detailPkg = null;
+    renderAll();
+    toast(T("toast.appRemoved", { pkg: pkg }), "ok");
+  }
+
   function addExtraSettingFromForm() {
     var packages = selectedPackages();
     if (!packages.length) {
@@ -2014,6 +2079,9 @@
     els.selectionSummary = $("selectionSummary");
     els.filteredCount = $("filteredCount");
     els.appList = $("appList");
+    els.newAppPkg = $("newAppPkg");
+    els.newAppMode = $("newAppMode");
+    els.addAppBtn = $("addAppBtn");
     els.presetGrid = $("presetGrid");
     els.presetSelectedCount = $("presetSelectedCount");
     els.settingsPresetGrid = $("settingsPresetGrid");
@@ -2041,6 +2109,7 @@
     els.detailBody = $("detailBody");
     els.detailClose = $("detailClose");
     els.detailSelectOnly = $("detailSelectOnly");
+    els.detailRemoveAppBtn = $("detailRemoveAppBtn");
     els.esName = $("esName");
     els.esValue = $("esValue");
     els.esDb = $("esDb");
@@ -2083,6 +2152,14 @@
       els.fileInput.click();
     });
     $("loadSampleBtn").addEventListener("click", loadSample);
+    $("newBlankBtn").addEventListener("click", createBlankConfig);
+    els.addAppBtn.addEventListener("click", addAppFromForm);
+    els.newAppPkg.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        addAppFromForm();
+      }
+    });
     els.newFileBtn.addEventListener("click", function () {
       els.fileInput.click();
     });
@@ -2234,6 +2311,7 @@
       setSelection([state.detailPkg]);
       toast(T("toast.onlySelected", { pkg: state.detailPkg }), "ok");
     });
+    els.detailRemoveAppBtn.addEventListener("click", removeCurrentApp);
     els.detailBody.addEventListener("change", function (event) {
       var preset = event.target.closest("input[data-detail-preset]");
       if (preset) {

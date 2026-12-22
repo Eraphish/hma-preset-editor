@@ -22,6 +22,7 @@
   - 搜索包名、按黑/白名单筛选、按已应用模板筛选
   - 全选 / 全不选 / 反选（都作用于当前筛选结果）
   - 用 HMA-OSS 里的黑名单模板提前勾选目标，再在编辑器里“按标记选择”
+  - 从零创建：点「新建空白配置」，再按包名添加应用（黑名单 / 白名单）
 - **应用预设**：`detector_apps`、`root_apps`、`xposed`、`sus_apps`、`shizuku_dhizuku`、`custom_rom`、`accessibility_apps`
 - **设置预设**：`dev_options`、`accessibility`、`input_method`
 - **额外设置**：任意 `name=value`，可选 `global/secure/system`、`null`、`connectToHook`
@@ -51,6 +52,8 @@ python3 -m http.server 8080
 也可以直接双击 `index.html`；除了「载入示例」按钮在 `file://` 下可能被浏览器拦截，其它功能都正常。
 
 ### 基本流程
+
+如果还没有 HMA-OSS 备份，可以在首页点「新建空白配置」，按包名添加应用后继续下面的编辑和导出。
 
 1. 在 HMA-OSS 里导出配置：主页 → 备份 & 还原 → 备份配置。
 2. 把 JSON 拖进编辑器。

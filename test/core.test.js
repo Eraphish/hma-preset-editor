@@ -29,6 +29,63 @@ test("parseConfig 拒绝非法 JSON 和缺少 scope 的 JSON", () => {
   assert.match(noScope.errors[0], /scope/);
 });
 
+test("从零创建空配置并添加/移除应用", () => {
+  const cfg = C.createEmptyConfig();
+  assert.equal(cfg.configVersion, 95);
+  assert.deepEqual(cfg.scope, {});
+  assert.deepEqual(cfg.templates, {});
+  assert.deepEqual(cfg.settingsTemplates, {});
+
+  const validation = C.validateConfig(cfg);
+  assert.deepEqual(validation.errors, []);
+  assert.match(validation.warnings.join("\n"), /scope 为空/);
+  assert.ok(C.parseConfig(JSON.stringify(cfg)).cfg);
+
+  assert.deepEqual(C.addApp(cfg, "  ", false), { ok: false, error: "empty" });
+  assert.deepEqual(C.addApp(cfg, "single", false), { ok: false, error: "invalid" });
+  assert.deepEqual(C.addApp(cfg, "com.example.fresh", false), {
+    ok: true,
+    changed: true,
+    name: "com.example.fresh"
+  });
+  assert.deepEqual(cfg.scope["com.example.fresh"], {
+    useWhitelist: false,
+    excludeSystemApps: true,
+    hideInstallationSource: false,
+    hideSystemInstallationSource: false,
+    excludeTargetInstallationSource: false,
+    invertActivityLaunchProtection: false,
+    excludeVoldIsolation: false,
+    restrictedZygotePermissions: [],
+    applyTemplates: [],
+    applyPresets: [],
+    applySettingTemplates: [],
+    applySettingsPresets: [],
+    extraSettings: { settingsList: [] },
+    extraAppList: [],
+    extraOppositeAppList: []
+  });
+  assert.equal(C.addApp(cfg, "com.example.fresh", true).error, "exists");
+  assert.equal(C.addApp(cfg, " com.example.white ", true).name, "com.example.white");
+  assert.equal(cfg.scope["com.example.white"].useWhitelist, true);
+  assert.equal(
+    C.validateConfig(cfg).warnings.some((item) => /scope 为空/.test(item)),
+    false
+  );
+  assert.equal(C.setPreset(cfg, ["com.example.fresh"], "detector_apps", "add"), 1);
+  assert.deepEqual(C.removeApp(cfg, "com.example.fresh"), {
+    ok: true,
+    changed: true,
+    name: "com.example.fresh"
+  });
+  assert.equal(cfg.scope["com.example.fresh"], undefined);
+  assert.equal(C.removeApp(cfg, "com.example.fresh").error, "missing");
+
+  const another = C.createEmptyConfig();
+  another.scope["com.example.isolated"] = {};
+  assert.deepEqual(cfg.scope["com.example.isolated"], undefined);
+});
+
 test("给全部应用添加 detector_apps 且可重复执行", () => {
   const cfg = sample();
   const apps = Object.keys(cfg.scope);
