@@ -316,11 +316,13 @@
     });
     var version = state.cfg.configVersion != null ? state.cfg.configVersion : "?";
     els.fileName.textContent = state.fileName;
-    els.fileMeta.textContent = T("file.meta", {
-      version: version,
-      count: apps.length,
-      black: black,
-      white: white
+    clear(els.fileMeta);
+    [
+      T("file.version", { version: version }),
+      T("file.apps", { count: apps.length }),
+      T("file.modes", { black: black, white: white })
+    ].forEach(function (text) {
+      els.fileMeta.appendChild(el("span", "meta-chip", text));
     });
 
     var validation = C.validateConfig(state.cfg, lang());
@@ -458,6 +460,14 @@
     head.appendChild(el("span", "badge", usageCount + " / " + totalApps));
     card.appendChild(head);
     card.appendChild(el("p", "preset-desc", lang() === "en" && meta.descEn ? meta.descEn : meta.desc));
+
+    var meter = el("div", "preset-meter");
+    meter.setAttribute("aria-hidden", "true");
+    var fill = document.createElement("i");
+    var pct = selectedTotal ? Math.round((selectedCount / selectedTotal) * 100) : 0;
+    fill.style.width = pct + "%";
+    meter.appendChild(fill);
+    card.appendChild(meter);
 
     var counts = el("div", "preset-counts");
     counts.appendChild(el("span", null, T("preset.all", { n: usageCount })));
@@ -946,7 +956,7 @@
         parts.push(T("marker.statusWhitelist"));
       }
     }
-    els.markerStatus.textContent = parts.join(" · ");
+    els.markerStatus.textContent = parts.join(T("list.sep"));
   }
 
   function detailSection(title) {
@@ -1405,8 +1415,10 @@
     var outputName = C.buildExportName(state.fileName);
     var pretty = els.prettyJson.checked;
     var size = C.serialize(state.cfg, pretty).length;
-    els.exportFileName.textContent =
-      outputName + " · " + T("export.approxKb", { n: Math.max(1, Math.round(size / 1024)) });
+    els.exportFileName.textContent = T("export.fileMeta", {
+      name: outputName,
+      size: T("export.approxKb", { n: Math.max(1, Math.round(size / 1024)) })
+    });
     els.downloadBtn.disabled = errors.length > 0;
   }
 

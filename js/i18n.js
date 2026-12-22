@@ -21,7 +21,7 @@
   var DICT = {
     zh: {
       "app.title": "HMA-OSS 预设编辑器",
-      "app.subtitle": "本地离线 · 不上传配置",
+      "app.subtitle": "本地离线，不上传配置",
       "app.description": "离线编辑 HMA-OSS 配置备份：批量添加/删除应用预设、设置预设、额外设置与额外可见应用。",
       "app.aria": "HMA-OSS 预设编辑器",
       "app.footer1": "非官方工具，与 HMA-OSS 作者无关。",
@@ -38,10 +38,15 @@
       "action.langTitle": "切换界面语言",
 
       "badge.dirty": "已修改",
+      "workbench.label": "工作集",
+      "preview.caption": "目标应用看到的列表",
+      "preview.visible": "可见",
+      "preview.hidden": "已隐藏",
+      "list.sep": "；",
       "badge.warnings": "{n} 条提示",
 
       "drop.aria": "导入 HMA-OSS 配置",
-      "drop.title": "把 HMA-OSS 配置备份拖进来",
+      "drop.title": "把 <span class=\"nowrap\">HMA-OSS</span> 配置备份拖进来",
       "drop.desc": "支持 HMA-OSS 的「备份配置」JSON，也支持模块目录里的 <code>config.json</code>。文件只在浏览器里处理，不会上传。",
       "drop.pick": "选择 JSON 文件",
       "drop.newBlank": "新建空白配置",
@@ -78,8 +83,8 @@
       "templates.editTitle": "编辑模板",
       "templates.editAppTitle": "编辑应用模板",
       "templates.editSettingsTitle": "编辑设置模板",
-      "templates.editorAppMeta": "appList {apps} 项 · 已应用 {applied}",
-      "templates.editorSettingsMeta": "设置项 {items} 个 · 已应用 {applied}",
+      "templates.editorAppMeta": "appList {apps} 项，已应用 {applied}",
+      "templates.editorSettingsMeta": "设置项 {items} 个，已应用 {applied}",
       "templates.name": "模板名",
       "templates.mode": "模式",
       "templates.appList": "应用列表（黑名单=隐藏 / 白名单=可见的包）",
@@ -248,8 +253,11 @@
       "export.reset": "恢复原文件",
       "export.note": "<strong>导回 HMA-OSS：</strong>主页 → 备份 &amp; 还原 → 还原配置 → 选择文件。保持「还原设置」勾选，应用列表用 <strong>覆盖</strong>，不要用「增量」。导入前建议先在 HMA-OSS 里再备份一次当前配置。",
       "export.approxKb": "约 {n} KB",
+      "export.fileMeta": "{name}（{size}）",
 
-      "file.meta": "configVersion {version} · {count} 个已启用应用 · 黑名单 {black} / 白名单 {white}",
+      "file.version": "configVersion {version}",
+      "file.apps": "{count} 个已启用应用",
+      "file.modes": "黑名单 {black} / 白名单 {white}",
       "file.warningCount": "{n} 条提示",
 
       "templateFilter.all": "全部模板",
@@ -351,7 +359,7 @@
 
     en: {
       "app.title": "HMA-OSS Preset Editor",
-      "app.subtitle": "Local & offline · your config stays in the browser",
+      "app.subtitle": "Offline editor, config stays in the browser",
       "app.description": "Offline editor for HMA-OSS config backups: batch app presets, settings presets, extra settings and extra visible apps.",
       "app.aria": "HMA-OSS Preset Editor",
       "app.footer1": "Unofficial tool. Not affiliated with the HMA-OSS project.",
@@ -368,6 +376,11 @@
       "action.langTitle": "Switch language",
 
       "badge.dirty": "Modified",
+      "workbench.label": "Working set",
+      "preview.caption": "What a target app sees",
+      "preview.visible": "Visible",
+      "preview.hidden": "Hidden",
+      "list.sep": "; ",
       "badge.warnings": "{n} warnings",
 
       "drop.aria": "Import HMA-OSS config",
@@ -408,8 +421,8 @@
       "templates.editTitle": "Edit template",
       "templates.editAppTitle": "Edit app template",
       "templates.editSettingsTitle": "Edit settings template",
-      "templates.editorAppMeta": "appList entries: {apps} · applied: {applied}",
-      "templates.editorSettingsMeta": "Settings: {items} · applied: {applied}",
+      "templates.editorAppMeta": "appList entries: {apps}, applied: {applied}",
+      "templates.editorSettingsMeta": "Settings: {items}, applied: {applied}",
       "templates.name": "Template name",
       "templates.mode": "Mode",
       "templates.appList": "App list (blacklist = hidden; whitelist = visible)",
@@ -578,8 +591,11 @@
       "export.reset": "Reset to loaded file",
       "export.note": "<strong>Restore in HMA-OSS:</strong> Home → Backup &amp; restore → Restore config → choose the file. Keep “Restore settings” checked and use <strong>Overwrite</strong> for the app list, not “Append”. Make a fresh HMA-OSS backup before importing.",
       "export.approxKb": "~{n} KB",
+      "export.fileMeta": "{name} ({size})",
 
-      "file.meta": "configVersion {version} · {count} enabled apps · blacklist {black} / whitelist {white}",
+      "file.version": "configVersion {version}",
+      "file.apps": "Enabled apps: {count}",
+      "file.modes": "Blacklist {black} / whitelist {white}",
       "file.warningCount": "{n} warnings",
 
       "templateFilter.all": "All templates",

@@ -19,6 +19,7 @@ A static, offline editor for HMA-OSS config backups. Drop an HMA-OSS JSON backup
 
 - **Target selection**
   - All enabled apps in `scope` are selected by default
+  - The “Working set” bar always shows the current targets, so you can confirm the batch scope from any tab
   - Search package names, filter by blacklist/whitelist, filter by applied template
   - Select all / none / invert, applied to the current filtered result
   - Preselect targets in HMA-OSS with a blacklist template, then use “Select by marker”

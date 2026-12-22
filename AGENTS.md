@@ -248,6 +248,16 @@ renderUndoRedo
 - 改名用 `change`（失焦/回车），不要用 `input` 每次重建 DOM
 - 空模板、模式不匹配、改名冲突都要给提示
 
+### 6.6 视觉系统（遮罩工作台）
+
+- 方向：冷灰绿纸面 + 墨色遮蔽条 + 高光黄。母题来自 HMA-OSS 的“隐藏 / 可见”，用于首屏预览、选中态和预设覆盖率。
+- 颜色 token 集中在 `css/styles.css` 顶部的 `:root` 与 `prefers-color-scheme: dark`。新增颜色先复用语义 token（`--surface`、`--text`、`--line`、`--accent`、`--ok`、`--danger`），不要写死十六进制。
+- 字体：界面用 MiSans / 系统中文 sans；包名和 JSON 标识用 Iosevka / ui-monospace。**不得引入远程字体、CDN 或构建步骤**，要保证离线与 `file://` 可用。
+- 结构：工作集条 + 索引式 tab；面板靠 1px 描边分区，只有应用详情和模板编辑器用 `--sheet-shadow` 抬升。不要退回“同款圆角卡片 + 柔和阴影”的模板化外观。
+- 不要恢复全大写小标签、`·` 拼接的元信息或按钮尾巴箭头；编号只用于真正的顺序流程（标记模板的 ①②）。
+- 重构 CSS 时保留测试依赖的选择器：`.tab`（6 个）、`.tab-panel`、`.app-row`、`.preset-card h3`、`.app-icon-fallback`、`#selectionSummary` 等。
+- 改完 UI 后按 8.4 节重新生成中英桌面 / 手机截图。
+
 ---
 
 ## 7. 中英双语
