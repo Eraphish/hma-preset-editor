@@ -3,6 +3,10 @@
 > 面向接手这个仓库的 AI / 开发者。文档编写时的版本是提交 `50fda6f`（模板编辑器），29 项测试通过；实际版本以 `git log -1` 为准。
 > 项目地址：<https://github.com/Eraphish/hma-preset-editor>
 > 在线编辑器：<https://eraphish.github.io/hma-preset-editor/>
+>
+> **品牌用词约定**：所有用户可见文案、README 和交接文档里始终写 **HMA-OSS**，不要简写为 HMA。代码标识符（`HMACore`、`HMAI18N`）、仓库/URL 和标记模板兼容字段（`__hma_preset_targets__`、`com.hma.preset.targets.placeholder`）保持原样，不要替换。
+>
+> **许可证与免责声明**：许可证始终与上游 HMA-OSS 同步为 GNU AGPL v3.0（AGPL-3.0-only），不要改回 MIT；README 中必须保留“本项目与 HMA-OSS 项目本体没有直接联系”的免责声明。
 
 ---
 
@@ -17,7 +21,7 @@
 
 没有后端、没有数据库、没有统计、没有上传。页面可以直接双击 `index.html` 打开，也可以部署到 GitHub Pages。
 
-**这是非官方工具**，与 HMA-OSS 作者无关。字段和预设 ID 依据 HMA-OSS 源码实现，没有复制其代码；本仓库使用 MIT。
+**这是非官方工具**，与 HMA-OSS 项目本体、作者及贡献者没有直接联系。字段和预设 ID 依据 HMA-OSS 源码实现，没有复制其代码；本仓库与上游 HMA-OSS 一致，使用 GNU AGPL v3.0（AGPL-3.0-only）。
 
 ---
 
@@ -59,7 +63,7 @@ npm run serve      # http://localhost:8080
 | `.github/workflows/pages.yml` | 部署到 GitHub Pages |
 | `screenshots/` | 中英界面截图，README 引用 |
 | `README.md` / `README.en.md` | 中文 / 英文用户文档，互相链接 |
-| `LICENSE` | MIT |
+| `LICENSE` | GNU AGPL v3.0，与上游 HMA-OSS 一致 |
 | `AGENTS.md` | 本文件 |
 
 ---
@@ -102,11 +106,11 @@ extraSettings.settingsList    额外设置项
    - 黑名单：`--visible` → `extraOppositeAppList`，`--hidden` → `extraAppList`
    - 白名单：`--visible` → `extraAppList`，`--hidden` → `extraOppositeAppList`
    - `core.extraFieldFor(appConfig, visible)` 已封装，不要手写。
-6. **HMA 会清理空模板**：导出/保存时 `cleanRemnantsFromConfig()` 会删除 `appList` 为空的应用模板、`settingsList` 为空的设置模板，并移除指向不存在模板的 `applyTemplates` / `applySettingTemplates` 引用。编辑器必须给出空模板警告，标记模板用占位包保持非空。
+6. **HMA-OSS 会清理空模板**：导出/保存时 `cleanRemnantsFromConfig()` 会删除 `appList` 为空的应用模板、`settingsList` 为空的设置模板，并移除指向不存在模板的 `applyTemplates` / `applySettingTemplates` 引用。编辑器必须给出空模板警告，标记模板用占位包保持非空。
 7. **预设 ID 是固定字符串**：
    - 应用：`detector_apps`, `root_apps`, `xposed`, `sus_apps`, `shizuku_dhizuku`, `custom_rom`, `accessibility_apps`
    - 设置：`dev_options`, `accessibility`, `input_method`
-8. **未知预设会被 HMA 丢弃**；编辑器保留但不显示按钮，并在校验里提示。
+8. **未知预设会被 HMA-OSS 丢弃**；编辑器保留但不显示按钮，并在校验里提示。
 9. `configVersion` 保持原值，不要自行升/降。当前按 95 测试；其它版本只警告。
 10. 额外设置的 `ReplacementItem` 形状：
 
@@ -312,7 +316,7 @@ npm run serve
 
 ### 8.3 真实配置回归
 
-不要提交用户的 HMA 配置。本地可以拿一份真实备份做回归：
+不要提交用户的 HMA-OSS 配置。本地可以拿一份真实备份做回归：
 
 1. 载入真实配置
 2. 做一次批量操作（例如给全部应用加 `detector_apps`）
@@ -409,7 +413,7 @@ https://github.com/Eraphish/hma-preset-editor/actions/workflows/pages.yml/badge.
 | API 403 rate limit | 未认证 API 限额 | 用 badge / 等一小时 |
 | 切 tab 后事件触发多次 | 绑定写进了 `switchTab` | 移到 `bind()` |
 | 模板应用提示 0 个更新 | 选中的应用模式不匹配 / 没选中 / 模板已应用 | 检查 toast、选择范围、模式 |
-| 空模板导出后消失 | HMA 清理空模板 | 加真实包或占位包 |
+| 空模板导出后消失 | HMA-OSS 清理空模板 | 加真实包或占位包 |
 
 ---
 
@@ -417,7 +421,7 @@ https://github.com/Eraphish/hma-preset-editor/actions/workflows/pages.yml/badge.
 
 这个工具处理的是用户的敏感配置（应用列表、Root/检测器包名）。维护时必须遵守：
 
-1. **绝不提交**真实 HMA 配置、真实包名、真实截图、导出文件。
+1. **绝不提交**真实 HMA-OSS 配置、真实包名、真实截图、导出文件。
 2. 示例配置只能使用 `com.example.*`；`ignoredPackagesForPresets` 等字段也要保持空或示例值。
 3. 截图只能来自示例配置；生成前确认画面上没有真实包名。
 4. 仓库里不能出现 token、私钥、密码、邮箱、个人路径。
@@ -456,7 +460,7 @@ done
 - 应用预设、设置预设、额外设置、额外应用
 - 应用模板 / 设置模板的创建、改名、改模式、编辑、应用、删除
 - 单应用详情直接勾选模板
-- HMA 侧标记模板（占位包）
+- HMA-OSS 侧标记模板（占位包）
 - 中英自动 + 手动切换
 - 撤销/重做、diff、校验、导出
 
@@ -464,7 +468,7 @@ done
 
 - `defaultConfig`（新应用默认隐藏配置）编辑
 - 从“已安装应用列表”里勾选模板的 `appList`（当前只能手输包名；编辑器只知道 `scope`）
-- 黑/白名单模式切换（当前建议去 HMA 里改）
+- 黑/白名单模式切换（当前建议去 HMA-OSS 里改）
 - 应用名称解析（离线没有应用标签，只有包名）
 - 导入/导出单个模板
 - 更多语言（当前 zh/en）
@@ -472,7 +476,7 @@ done
 - 配置版本迁移（只按 95 测试）
 
 做这些之前先确认不会破坏：
-- HMA 的导入兼容性（字段完整、configVersion 不变）
+- HMA-OSS 的导入兼容性（字段完整、configVersion 不变）
 - 中英双语完整
 - 模板模式匹配
 - 空模板清理提示
@@ -508,6 +512,7 @@ npm run serve
 [ ] test/i18n.test.js（自动覆盖）
 [ ] test/ui.test.js
 [ ] README.md + README.en.md
+[ ] 品牌文案统一使用 HMA-OSS
 [ ] 截图（中英、桌面/手机）
 [ ] npm test
 [ ] 隐私扫描
@@ -526,5 +531,5 @@ npm run serve
 - 线上：<https://eraphish.github.io/hma-preset-editor/>
 - 仓库：<https://github.com/Eraphish/hma-preset-editor>
 - 工作流：Tests / Pages 均为 passing
-- 许可证：MIT
-- 非官方工具，与 HMA-OSS 作者无关
+- 许可证：GNU AGPL v3.0（AGPL-3.0-only），与上游 HMA-OSS 一致
+- 非官方工具，与 HMA-OSS 项目本体及其作者、贡献者没有直接联系

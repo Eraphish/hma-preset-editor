@@ -11,7 +11,7 @@ A static, offline editor for HMA-OSS config backups. Drop an HMA-OSS JSON backup
 
 ![Editor](screenshots/en-editor.png)
 
-> Unofficial tool, not affiliated with the HMA-OSS project. Field names and preset IDs follow `JsonConfig.kt`, `AppPresets.kt` and `SettingsPresets.kt` from the HMA-OSS source.
+> **Disclaimer:** This is an independent third-party tool. It has no direct connection to the HMA-OSS project itself, its authors, or its contributors, and is not officially endorsed or supported by them. References to HMA-OSS only describe configuration compatibility. Field names and preset IDs follow `JsonConfig.kt`, `AppPresets.kt` and `SettingsPresets.kt` from the HMA-OSS source.
 
 ---
 
@@ -21,7 +21,7 @@ A static, offline editor for HMA-OSS config backups. Drop an HMA-OSS JSON backup
   - All enabled apps in `scope` are selected by default
   - Search package names, filter by blacklist/whitelist, filter by applied template
   - Select all / none / invert, applied to the current filtered result
-  - Preselect targets in HMA with a blacklist template, then use “Select by marker”
+  - Preselect targets in HMA-OSS with a blacklist template, then use “Select by marker”
 - **App presets**: `detector_apps`, `root_apps`, `xposed`, `sus_apps`, `shizuku_dhizuku`, `custom_rom`, `accessibility_apps`
 - **Settings presets**: `dev_options`, `accessibility`, `input_method`
 - **Extra settings**: any `name=value`, optional `global/secure/system`, `null`, `connectToHook`
@@ -59,13 +59,13 @@ You can also open `index.html` directly. Only the “Load sample” button may b
 5. Open “Review & export”, check validation and the diff, then download `*.edited.json`.
 6. Move the file to your phone and restore it in HMA-OSS: Home → Backup & restore → Restore config → choose the file.
 
-> Make a fresh HMA backup before importing. Keep “Restore settings” checked and use **Overwrite** for the app list, not “Append”. Append keeps existing app configs, so the editor changes would not apply.
+> Make a fresh HMA-OSS backup before importing. Keep “Restore settings” checked and use **Overwrite** for the app list, not “Append”. Append keeps existing app configs, so the editor changes would not apply.
 
 ---
 
 ## Choosing target apps
 
-Targets are the keys of `scope` (the apps with hiding enabled in HMA); nothing outside `scope` is touched.
+Targets are the keys of `scope` (the apps with hiding enabled in HMA-OSS); nothing outside `scope` is touched.
 
 Filters:
 
@@ -74,7 +74,7 @@ Filters:
 - **Applied template**: only apps whose `applyTemplates` contains the selected template.
 - **Select all / none / invert**: operate on the current filtered result only, so filtered-out apps are not affected.
 
-### HMA-side preselection (marker template)
+### HMA-OSS-side preselection (marker template)
 
 When exporting a backup, HMA-OSS calls `cleanRemnantsFromConfig()`, which:
 
@@ -83,16 +83,16 @@ When exporting a backup, HMA-OSS calls `cleanRemnantsFromConfig()`, which:
 
 Therefore a literally empty blacklist template **cannot survive a backup export**, so the editor cannot read that marker. The workaround is a non-installed placeholder package that keeps the template non-empty:
 
-1. In “HMA-side preselection”, keep the default marker name and placeholder (or change them) and click **① Generate marker config**. It is a copy of your **current edits**, including unsaved changes.
+1. In “HMA-OSS-side preselection”, keep the default marker name and placeholder (or change them) and click **① Generate marker config**. It is a copy of your **current edits**, including unsaved changes.
 2. Restore the generated `*.marker.json` in HMA-OSS (Overwrite).
-3. In HMA, apply the template to target apps: App settings → Template settings → App templates. It only “hides” a non-installed package, so it has no real effect.
-4. Export another backup from HMA, reload it here, and click **② Select by marker**.
-5. Apply presets, export, and restore the result in HMA.
+3. In HMA-OSS, apply the template to target apps: App settings → Template settings → App templates. It only “hides” a non-installed package, so it has no real effect.
+4. Export another backup from HMA-OSS, reload it here, and click **② Select by marker**.
+5. Apply presets, export, and restore the result in HMA-OSS.
 
 Notes:
 
 - The marker is a **blacklist template**, so only blacklist-mode apps can apply it.
-- Do not run “Clear leftover configs” in HMA, and do not open the marker template to edit its app list: the placeholder is not in HMA's app picker and will be dropped on save, leaving an empty template that gets cleaned up.
+- Do not run “Clear leftover configs” in HMA-OSS, and do not open the marker template to edit its app list: the placeholder is not in HMA-OSS's app picker and will be dropped on save, leaving an empty template that gets cleaned up.
 - If a template with the same name already exists, the editor uses it as-is. If it contains real apps, applying it hides them too; check before using.
 - If you do not need a marker, you can filter with “Applied template” and an existing template instead.
 
@@ -109,7 +109,7 @@ Each card shows “all N / selected M”. Buttons apply only to the selected tar
 
 Click a row on the left to inspect and toggle presets for a single app. To remove every app preset at once, use “Clear all app presets on selected apps”.
 
-> HMA's `applyPresets` is **blacklist-style**. Even on a whitelist app, matched packages are hidden rather than treated as a visible list. The editor warns before adding presets to whitelist apps.
+> HMA-OSS's `applyPresets` is **blacklist-style**. Even on a whitelist app, matched packages are hidden rather than treated as a visible list. The editor warns before adding presets to whitelist apps.
 
 | Preset ID | Name |
 | --- | --- |
@@ -123,12 +123,12 @@ Click a row on the left to inspect and toggle presets for a single app. To remov
 
 ### Templates
 
-The “Templates” tab lets you create and edit templates without preparing them in HMA first.
+The “Templates” tab lets you create and edit templates without preparing them in HMA-OSS first.
 
 - **App templates**: a blacklist template hides the packages in `appList`; a whitelist template makes only those packages visible. The template mode must match the target app; mismatched apps are skipped with a notice.
 - **Settings templates**: a reusable set of `SettingsProvider` overrides. Same name + database replaces the previous item.
 - Renaming updates every app's `applyTemplates` / `applySettingTemplates` reference; changing the mode removes references from mismatched apps.
-- Templates with an empty `appList` or empty settings list are removed by HMA on export; use “Add placeholder (marker)” for marker templates.
+- Templates with an empty `appList` or empty settings list are removed by HMA-OSS on export; use “Add placeholder (marker)” for marker templates.
 - The single-app details panel also lets you toggle app and settings templates directly.
 
 ![Template editor](screenshots/en-07-template-editor.png)
@@ -143,7 +143,7 @@ The “Templates” tab lets you create and edit templates without preparing the
 
 ### Extra settings
 
-Writes to `scope[pkg].extraSettings.settingsList`, using the same shape as HMA's `ReplacementItem`:
+Writes to `scope[pkg].extraSettings.settingsList`, using the same shape as HMA-OSS's `ReplacementItem`:
 
 ```json
 {
@@ -161,7 +161,7 @@ Writes to `scope[pkg].extraSettings.settingsList`, using the same shape as HMA's
 
 ### Extra apps
 
-HMA's two fields invert with the app mode; the editor handles it automatically:
+HMA-OSS's two fields invert with the app mode; the editor handles it automatically:
 
 | App mode | Extra visible | Extra hidden |
 | --- | --- | --- |
@@ -176,7 +176,7 @@ Enter package names (one per line or comma-separated), choose “Extra visible /
 
 - Structural errors block export; warnings (unknown presets, empty templates, duplicates, etc.) never modify the file automatically.
 - “Change summary” shows changed app count, change count and per-app chips (`+detector_apps`, `-xposed`, `~extraSettings`, etc.).
-- Export is minified by default; enable “Pretty-print JSON” for manual review. HMA accepts both.
+- Export is minified by default; enable “Pretty-print JSON” for manual review. HMA-OSS accepts both.
 - The default output name is `<original>.edited.json`; the original backup is never overwritten.
 - Undo/redo uses snapshots (up to 60 steps). Edits are not persisted after a page refresh.
 
@@ -201,10 +201,10 @@ Phone layout:
 
 - Targets HMA-OSS `configVersion = 95` (commit `dc74590`); other versions show a warning but can still be edited.
 - Only apps in `scope` are touched; disabled apps and leftover configs are ignored.
-- Blacklist/whitelist mode cannot be switched in the editor (switching swaps the two extra app lists); do that in HMA.
+- Blacklist/whitelist mode cannot be switched in the editor (switching swaps the two extra app lists); do that in HMA-OSS.
 - Only package names are shown; app labels are not resolved offline.
-- Unknown preset IDs are preserved in the JSON, but HMA may drop them on save; the editor warns.
-- Newly installed apps do not get presets automatically; configure HMA → Settings → Default hiding config for that.
+- Unknown preset IDs are preserved in the JSON, but HMA-OSS may drop them on save; the editor warns.
+- Newly installed apps do not get presets automatically; configure HMA-OSS → Settings → Default hiding config for that.
 - Restoring replaces the whole config, so always make a fresh backup first.
 
 ---
@@ -231,7 +231,7 @@ test/             # node:test
 
 Node 22.22+ or 24.15+ (required by `jsdom@31`). `node_modules` is only needed for tests; the static site does not need it.
 
-Maintainer / AI handover (Chinese): [AGENTS.md](AGENTS.md) — architecture, HMA semantics, tests, deployment and privacy rules.
+Maintainer / AI handover (Chinese): [AGENTS.md](AGENTS.md) — architecture, HMA-OSS semantics, tests, deployment and privacy rules.
 
 ### Publish to GitHub Pages
 
@@ -247,4 +247,4 @@ Then open **Settings → Pages → Build and deployment → Source** and choose 
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+This project uses the same license as upstream HMA-OSS: the GNU Affero General Public License v3.0 (AGPL-3.0). See [LICENSE](LICENSE).

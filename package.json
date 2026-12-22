@@ -14,7 +14,7 @@
     "presets",
     "editor"
   ],
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "type": "commonjs",
   "devDependencies": {
     "jsdom": "^31.2.0"

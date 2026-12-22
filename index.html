@@ -53,7 +53,7 @@
           <ul class="feature-list">
             <li data-i18n="drop.feature1">批量添加 / 删除 7 种应用预设</li>
             <li data-i18n="drop.feature2">设置预设、额外设置、额外可见应用</li>
-            <li data-i18n="drop.feature3">按应用、按模板、按 HMA 标记选择目标</li>
+            <li data-i18n="drop.feature3">按应用、按模板、按 HMA-OSS 标记选择目标</li>
           </ul>
         </div>
       </section>
@@ -160,12 +160,12 @@
 
               <details id="markerPanel" class="panel marker-panel">
                 <summary>
-                  <span data-i18n="marker.summary">HMA 侧预选（可选）</span>
-                  <span class="muted small" data-i18n="marker.subtitle">用黑名单模板在 HMA 里提前勾选目标</span>
+                  <span data-i18n="marker.summary">HMA-OSS 侧预选（可选）</span>
+                  <span class="muted small" data-i18n="marker.subtitle">用黑名单模板在 HMA-OSS 里提前勾选目标</span>
                 </summary>
                 <div class="marker-body">
                   <p class="note" data-i18n-html="marker.intro">
-                    HMA 导出备份时会删除 <strong>appList 为空</strong>的模板，并移除对应
+                    HMA-OSS 导出备份时会删除 <strong>appList 为空</strong>的模板，并移除对应
                     <code>applyTemplates</code> 引用。所以这里用一个
                     <strong>不存在的占位包名</strong>让模板非空，实际不会隐藏任何应用。
                     生成的标记配置会包含当前编辑内容（包括还没导出的修改）。
@@ -188,11 +188,11 @@
                   <div id="markerStatus" class="marker-status muted small"></div>
                   <ol class="steps">
                     <li data-i18n-html="marker.step1">生成并下载 <code>*.marker.json</code>，在 HMA-OSS 里「还原配置」导入它。</li>
-                    <li data-i18n="marker.step2">在 HMA 里给目标应用勾选这个模板：应用设置 → 模板设置 → 应用模板。</li>
-                    <li data-i18n="marker.step3">从 HMA 再导出备份，回到这里重新载入，点「按标记选择应用」。</li>
+                    <li data-i18n="marker.step2">在 HMA-OSS 里给目标应用勾选这个模板：应用设置 → 模板设置 → 应用模板。</li>
+                    <li data-i18n="marker.step3">从 HMA-OSS 再导出备份，回到这里重新载入，点「按标记选择应用」。</li>
                   </ol>
                   <p class="hint warn-text" data-i18n="marker.warning">
-                    不要在 HMA 里运行「清除残留配置」，也不要打开这个模板编辑它的应用列表：
+                    不要在 HMA-OSS 里运行「清除残留配置」，也不要打开这个模板编辑它的应用列表：
                     占位包不在应用选择器里，保存后会被移除，模板变空就会被清理。
                     标记模板是黑名单模板，只能被黑名单模式的应用勾选。
                   </p>
@@ -224,7 +224,7 @@
               <div>
                 <h2 data-i18n="settings.title">设置预设</h2>
                 <p class="muted small" data-i18n="settings.desc">
-                  对选中的目标应用伪装 SettingsProvider 的值。和 HMA 的「设置预设」一致。
+                  对选中的目标应用伪装 SettingsProvider 的值。和 HMA-OSS 的「设置预设」一致。
                 </p>
               </div>
               <span id="settingsPresetSelectedCount" class="badge"></span>
@@ -247,7 +247,7 @@
               <div>
                 <h2 data-i18n="extraSettings.title">额外设置</h2>
                 <p class="muted small" data-i18n-html="extraSettings.desc">
-                  直接写入 HMA 的 <code>extraSettings.settingsList</code>。同名同库会被替换。
+                  直接写入 HMA-OSS 的 <code>extraSettings.settingsList</code>。同名同库会被替换。
                 </p>
               </div>
               <span id="extraSettingsSelectedCount" class="badge"></span>
@@ -429,7 +429,7 @@
               </div>
               <label class="check">
                 <input id="prettyJson" type="checkbox" />
-                <span data-i18n="export.pretty">格式化 JSON（体积更大，便于人工查看；HMA 两种都能导入）</span>
+                <span data-i18n="export.pretty">格式化 JSON（体积更大，便于人工查看；HMA-OSS 两种都能导入）</span>
               </label>
               <div class="stack-actions">
                 <button id="downloadBtn" class="btn primary" type="button" data-i18n="export.download">下载配置</button>
@@ -439,7 +439,7 @@
               <div class="note" data-i18n-html="export.note">
                 <strong>导回 HMA-OSS：</strong>
                 主页 → 备份 &amp; 还原 → 还原配置 → 选择文件。保持「还原设置」勾选，应用列表用
-                <strong>覆盖</strong>，不要用「增量」。导入前建议先在 HMA 里再备份一次当前配置。
+                <strong>覆盖</strong>，不要用「增量」。导入前建议先在 HMA-OSS 里再备份一次当前配置。
               </div>
             </section>
           </div>
