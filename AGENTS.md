@@ -1,6 +1,6 @@
 # AI 维护交接文档
 
-> 面向接手这个仓库的 AI / 开发者。文档编写时的版本是提交 `50fda6f`（模板编辑器），34 项测试通过；实际版本以 `git log -1` 为准。
+> 面向接手这个仓库的 AI / 开发者。文档编写时的版本是提交 `50fda6f`（模板编辑器），当前 35 项测试通过；实际版本以 `git log -1` 为准。
 > 项目地址：<https://github.com/Eraphish/hma-preset-editor>
 > 在线编辑器：<https://eraphish.github.io/hma-preset-editor/>
 >
@@ -50,7 +50,7 @@ npm run serve      # http://localhost:8080
 
 | 路径 | 职责 |
 | --- | --- |
-| `index.html` | 全部静态 DOM、标签页、表单、文案的 `data-i18n` 标记 |
+| `index.html` | 全部静态 DOM、单页工作台、表单、文案的 `data-i18n` 标记 |
 | `css/styles.css` | 全部样式，含暗色模式、手机断点、模板布局 |
 | `js/core.js` | 配置解析、校验、预设、额外设置/应用、模板 CRUD、diff、序列化；**不碰 DOM** |
 | `js/i18n.js` | 中英词典、语言检测、`data-i18n*` 静态替换、单复数 |
@@ -183,9 +183,8 @@ state = {
   originalCfg, cfg, fileName,
   selected: Set<包名>,
   search, modeFilter, templateFilter,
-  detailPkg,                 // 单应用详情
   editingTemplate,           // {type:"app"|"settings", name}
-  activeTab, pretty,
+  pretty,
   history: [], future: [],   // 快照，最多 60
   markerName, markerPlaceholder,
   onlineMeta, onlineNames, metaBusy, metaRunId // 手动联网补全状态
@@ -209,7 +208,6 @@ renderSelection
 renderPresetGrid
 renderSettingsGrid
 renderMarkerStatus
-renderDetail
 renderExtraSettings
 renderExtraApps
 renderTemplates        ← 模板列表 + 编辑器
@@ -221,23 +219,26 @@ renderUndoRedo
 - 用户数据（包名、模板名）用 `textContent` / `dataset`，不要 `innerHTML`。
 - 只有 `js/i18n.js` 里的静态 HTML 翻译用 `innerHTML`，且内容是可信的。
 - 每次操作后重新渲染是当前策略；86 个应用也不慢。不要过度优化成局部更新，容易漏状态。
+- 页面没有 tab：工作台是单页，修改区所有区块/折叠面板始终在 DOM 中，`renderAll()` 会一起刷新。
 
 ### 6.3 事件绑定
 
 - 静态按钮在 `bind()` 里绑定一次。
-- 动态列表/编辑器用**事件委托**（`appTemplateList`、`templateEditorBody`、`detailBody`）。
-- **重要坑**：`document.querySelectorAll(".tab").forEach` 在 `switchTab()` 和 `bind()` 里各出现一次。新增绑定必须放在 `bind()` 里、最后一个 `.tab` 循环之前，**不要**放进 `switchTab()`，否则每次切标签都会重复注册监听。
+- 动态列表/编辑器用**事件委托**（`appTemplateList`、`templateEditorBody`、`extraSettingsTable` 等）。
+- 没有 tab 切换，也没有 `switchTab()`；折叠面板用原生 `<details>`，只切显示，不销毁 DOM。
 - 模板改名/改模式时用 `refreshTemplateDependents()` 延迟刷新周边列表，避免重建编辑器导致点击丢失。
-- `detailBody` 的模板勾选：`data-detail-app-template` / `data-detail-settings-template`。
+- **不要恢复单应用详情弹窗**。所有应用操作都作用于 `state.selected`：点击 `.app-row` 只选中该应用，勾选框多选；`#removeAppsBtn` 移除选中应用配置。
+- 应用预设和设置预设合并在同一个修改区面板里；`#settingsPresetGrid` / `#clearSettingsPresetsBtn` 保留原 id。
+- 额外设置、额外应用、模板、HMA-OSS 侧预选用 `<details class="panel fold-panel">` 默认折叠；`#jumpExportBtn` / `#warningBadge` 与导出报错用 `showReviewExport()` 滚到 `#reviewExport`。
 
-### 6.4 新增一个标签页 / 面板
+### 6.4 新增一个应用操作区块
 
-1. `index.html` 加 `.tab` 按钮（`data-tab`）和 `#tab-xxx` 面板；所有静态文案加 `data-i18n`。
-2. `app.js` 的 `switchTab()` 认识新 tab（需要时调用渲染）。
-3. `bind()` 里加元素引用和事件。
-4. `renderAll()` 里加渲染函数。
-5. 手机端 `.tabs` 会自动换行；确认 6 个 tab 仍可见。
-6. 加 UI 测试。
+1. 常用操作直接作为 `<section class="panel">` 放进修改区 `.stack`；不常用的用 `<details class="panel fold-panel">` 默认折叠：`<summary>` 里放 `<h2>` 和 `.badge`，内容放 `.fold-body`。
+2. 不要恢复 tab 或 `switchTab()`；所有操作区块共享左侧 `state.selected`，不要新增独立的应用选择入口。
+3. `index.html` 里新文案加 `data-i18n*`；`i18n.js` 同步 zh/en。
+4. `bind()` 里加元素引用和事件（用事件委托处理动态列表）。
+5. `renderAll()` 里加渲染函数；折叠面板保持 DOM 常驻，不要靠切 tab 时才渲染。
+6. 更新 `test/ui.test.js`（折叠面板默认 `open === false`，测试里需要时设 `details.open = true` 或点 summary）。
 
 ### 6.5 模板编辑器
 
@@ -253,9 +254,9 @@ renderUndoRedo
 - 方向：冷灰绿纸面 + 墨色遮蔽条 + 高光黄。母题来自 HMA-OSS 的“隐藏 / 可见”，用于首屏预览、选中态和预设覆盖率。
 - 颜色 token 集中在 `css/styles.css` 顶部的 `:root` 与 `prefers-color-scheme: dark`。新增颜色先复用语义 token（`--surface`、`--text`、`--line`、`--accent`、`--ok`、`--danger`），不要写死十六进制。
 - 字体：界面用 MiSans / 系统中文 sans；包名和 JSON 标识用 Iosevka / ui-monospace。**不得引入远程字体、CDN 或构建步骤**，要保证离线与 `file://` 可用。
-- 结构：工作集条 + 索引式 tab；面板靠 1px 描边分区，只有应用详情和模板编辑器用 `--sheet-shadow` 抬升。不要退回“同款圆角卡片 + 柔和阴影”的模板化外观。
+- 结构：单页工作台（无 tab）+ 工作集条；面板靠 1px 描边分区，只有模板编辑器用 `--sheet-shadow` 抬升；应用预设与设置预设在同一个面板内上下分区（`.preset-block`），不常用操作收进 `.fold-panel`。不要退回“同款圆角卡片 + 柔和阴影”的模板化外观。
 - 不要恢复全大写小标签、`·` 拼接的元信息或按钮尾巴箭头；编号只用于真正的顺序流程（标记模板的 ①②）。
-- 重构 CSS 时保留测试依赖的选择器：`.tab`（6 个）、`.tab-panel`、`.app-row`、`.preset-card h3`、`.app-icon-fallback`、`#selectionSummary` 等。
+- 重构 CSS 时保留测试依赖的选择器：`.app-row`、`.preset-card h3`、`.app-icon-fallback`、`#selectionSummary`、折叠区块 `#extraSettingsPanel` / `#extraAppsPanel` / `#templatesPanel` / `#markerPanel`、`#reviewExport` 等。
 - 改完 UI 后按 8.4 节重新生成中英桌面 / 手机截图。
 
 ---
@@ -300,11 +301,11 @@ npm ci
 npm test
 ```
 
-当前 34 项：
+当前 35 项：
 
 - `core.test.js`：从零创建配置/增删应用、批量添加、预设、额外设置/应用、模板 CRUD/应用、校验、diff、英文消息
 - `i18n.test.js`：键一致、使用覆盖、单复数
-- `ui.test.js`：载入、从零创建配置并添加/移除应用、快速添加名单、应用名/联网补全、批量预设、白名单确认、额外项、标记、模板、英文/切语言、坏 JSON
+- `ui.test.js`：载入、从零创建配置并添加/移除应用、快速添加名单、应用名/联网补全、批量预设、合并的应用/设置预设页、单应用点选、白名单确认、额外项、标记、模板、英文/切语言、坏 JSON
 
 界面测试默认 `?lang=zh`；英文测试单独 `?lang=en` 或改 `navigator.languages`。不要依赖运行环境的浏览器语言。
 
@@ -318,14 +319,17 @@ npm run serve
 建议至少检查：
 
 - 中文 / 英文自动切换 + 右上角手动切换
-- 载入示例，6 个 tab
-- 应用预设加/删
-- 模板：新建、改名、改模式、加包、应用、单应用详情勾选、删除
+- 载入示例，单页工作台正常显示（无 tab）
+- 应用预设与设置预设（同一修改区）加/删
+- 点击应用行只选中单个应用；勾选框多选；移除选中应用配置
+- 折叠区块：额外设置、额外应用、模板、HMA-OSS 侧预选默认折叠，点标题展开
+- 顶部「检查与导出」跳到底部检查/导出区
+- 模板：新建、改名、改模式、加包、应用、删除
 - 设置模板：加设置项、应用
 - 额外设置 / 额外应用
 - 导出检查、diff、下载
 - 快速添加银行/国产名单，确认离线应用名，并手动开启一次联网补全
-- 手机宽度 390px 下 6 个 tab 和模板列表
+- 手机宽度 390px 下工作集条、修改区、折叠区块和模板列表
 
 可选：用 Playwright 做真实浏览器回归（本地临时装 `playwright-core`，不要提交）。如果要加 CI 浏览器测试，单独评估 Chromium 下载和运行时间。
 
@@ -426,7 +430,6 @@ https://github.com/Eraphish/hma-preset-editor/actions/workflows/pages.yml/badge.
 | Pages `Resource not accessible` | Pages 站点未启用 | Settings → Pages → Source: GitHub Actions |
 | 在线页面还是旧的 | Pages 未部署完 / 缓存 | 等部署、查 workflow、硬刷新 |
 | API 403 rate limit | 未认证 API 限额 | 用 badge / 等一小时 |
-| 切 tab 后事件触发多次 | 绑定写进了 `switchTab` | 移到 `bind()` |
 | 模板应用提示 0 个更新 | 选中的应用模式不匹配 / 没选中 / 模板已应用 | 检查 toast、选择范围、模式 |
 | 空模板导出后消失 | HMA-OSS 清理空模板 | 加真实包或占位包 |
 
@@ -474,11 +477,11 @@ done
 
 已实现：
 
-- 应用预设、设置预设、额外设置、额外应用
-- 从零创建空白配置（新建空白配置 → 添加 / 移除应用）
+- 单页工作台：应用预设 + 设置预设常显，额外设置、额外应用、模板、HMA-OSS 侧预选默认折叠，底部检查与导出
+- 从零创建空白配置（新建空白配置 → 添加 / 移除选中应用配置）
 - 快速添加银行 / 金融和国产应用名单（`js/catalog.js`），应用列表显示离线应用名；可手动开启联网补全缺失名称和图标
 - 应用模板 / 设置模板的创建、改名、改模式、编辑、应用、删除
-- 单应用详情直接勾选模板
+- 点击应用行只选中该应用，再在下方/右侧操作区应用预设、模板等（无单应用弹窗）
 - HMA-OSS 侧标记模板（占位包）
 - 中英自动 + 手动切换
 - 撤销/重做、diff、校验、导出
@@ -545,7 +548,7 @@ npm run serve
 ## 13. 当前状态快照
 
 - 文档编写时提交：`50fda6f Add template editor and apply templates to apps`（以 `git log -1` 为准）
-- 测试：34 项通过
+- 测试：35 项通过
 - 目标 HMA-OSS 配置版本：`95`
 - Node：22.22+ / 24.15+（CI 24）
 - 线上：<https://eraphish.github.io/hma-preset-editor/>

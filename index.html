@@ -108,30 +108,10 @@
             <span class="workbench-label" data-i18n="workbench.label">工作集</span>
             <span id="selectionSummary" class="workbench-summary" aria-live="polite"></span>
           </div>
-          <nav class="tabs" role="tablist" aria-label="编辑器分区" data-i18n-aria-label="tabs.aria">
-            <button class="tab active" type="button" role="tab" data-tab="apps" aria-selected="true" data-i18n="tabs.apps">
-              应用与预设
-            </button>
-            <button class="tab" type="button" role="tab" data-tab="settings" aria-selected="false" data-i18n="tabs.settings">
-              设置预设
-            </button>
-            <button class="tab" type="button" role="tab" data-tab="extra-settings" aria-selected="false" data-i18n="tabs.extraSettings">
-              额外设置
-            </button>
-            <button class="tab" type="button" role="tab" data-tab="extra-apps" aria-selected="false" data-i18n="tabs.extraApps">
-              额外应用
-            </button>
-            <button class="tab" type="button" role="tab" data-tab="templates" aria-selected="false" data-i18n="tabs.templates">
-              模板
-            </button>
-            <button class="tab" type="button" role="tab" data-tab="export" aria-selected="false" data-i18n="tabs.export">
-              检查与导出
-            </button>
-          </nav>
+          <button id="jumpExportBtn" class="btn ghost small" type="button" data-i18n="review.jump">检查与导出</button>
         </div>
 
-        <section id="tab-apps" class="tab-panel" role="tabpanel">
-          <div class="two-col">
+        <div class="two-col">
             <aside class="panel app-picker">
               <div class="panel-head">
                 <div>
@@ -194,12 +174,17 @@
               </div>
 
               <div id="appList" class="app-list" role="listbox" aria-multiselectable="true"></div>
+              <div class="quick-actions app-list-actions">
+                <button id="removeAppsBtn" class="btn danger-ghost small" type="button" data-i18n="apps.removeSelected">
+                  移除选中应用配置
+                </button>
+              </div>
               <p class="hint" data-i18n="apps.hint">
-                默认选中全部已启用应用。点击行可查看并单独编辑该应用；勾选框只影响批量操作。
+                点击行只选中该应用；勾选框可多选。预设、额外设置、额外应用和模板操作都作用于已选应用。
               </p>
             </aside>
 
-            <div class="stack">
+          <div class="stack">
               <section class="panel">
                 <div class="panel-head">
                   <div>
@@ -216,7 +201,193 @@
                     清空选中应用的全部应用预设
                   </button>
                 </div>
+
+                <section class="preset-block" aria-labelledby="settingsPresetsTitle">
+                  <div class="panel-head">
+                    <div>
+                      <h2 id="settingsPresetsTitle" data-i18n="settings.title">设置预设</h2>
+                      <p class="muted small" data-i18n="settings.desc">
+                        对选中的目标应用伪装 SettingsProvider 的值。和 HMA-OSS 的「设置预设」一致。
+                      </p>
+                    </div>
+                    <span id="settingsPresetSelectedCount" class="badge"></span>
+                  </div>
+                  <div id="settingsPresetGrid" class="preset-grid"></div>
+                  <div class="quick-actions">
+                    <button id="clearSettingsPresetsBtn" class="btn danger-ghost small" type="button" data-i18n="settings.clear">
+                      清空选中应用的全部设置预设
+                    </button>
+                  </div>
+                  <p class="hint" data-i18n="settings.note">
+                    提醒：设置预设会改变目标应用读到的系统设置项，银行类应用可能出现异常；建议先只选中一个应用做小范围测试。
+                  </p>
+                </section>
               </section>
+
+            <details id="extraSettingsPanel" class="panel fold-panel">
+              <summary>
+                <h2 data-i18n="extraSettings.title">额外设置</h2>
+                <span id="extraSettingsSelectedCount" class="badge"></span>
+              </summary>
+              <div class="fold-body">
+                <p class="muted small fold-desc" data-i18n-html="extraSettings.desc">
+                  直接写入 HMA-OSS 的 <code>extraSettings.settingsList</code>。同名同库会被替换。
+                </p>
+                <div class="form-grid extra-setting-form">
+                  <label class="field">
+                    <span data-i18n="extraSettings.name">设置名</span>
+                    <input id="esName" type="text" placeholder="adb_enabled" autocomplete="off" />
+                  </label>
+                  <label class="field">
+                    <span data-i18n="extraSettings.value">值</span>
+                    <input id="esValue" type="text" placeholder="0" autocomplete="off" />
+                  </label>
+                  <label class="field">
+                    <span data-i18n="extraSettings.database">数据库</span>
+                    <select id="esDb">
+                      <option value="global">global</option>
+                      <option value="secure">secure</option>
+                      <option value="system">system</option>
+                    </select>
+                  </label>
+                  <label class="check">
+                    <input id="esNull" type="checkbox" />
+                    <span data-i18n="extraSettings.null">值设为 null（让目标应用读不到该项）</span>
+                  </label>
+                  <label class="check">
+                    <input id="esHook" type="checkbox" />
+                    <span data-i18n="extraSettings.hook">connectToHook（输入法类设置可能需要）</span>
+                  </label>
+                </div>
+                <div class="quick-actions">
+                  <button id="esAddBtn" class="btn primary" type="button" data-i18n="extraSettings.add">添加到选中应用</button>
+                  <button id="esRemoveBtn" class="btn ghost" type="button" data-i18n="extraSettings.remove">从选中应用移除</button>
+                  <button id="esClearBtn" class="btn danger-ghost" type="button" data-i18n="extraSettings.clear">清空选中应用的全部额外设置</button>
+                </div>
+                <h3 class="subhead" data-i18n="extraSettings.tableTitle">选中应用里的额外设置</h3>
+                <div id="extraSettingsTable" class="table-wrap"></div>
+              </div>
+            </details>
+
+            <details id="extraAppsPanel" class="panel fold-panel">
+              <summary>
+                <h2 data-i18n="extraApps.title">额外应用</h2>
+                <span id="extraAppsSelectedCount" class="badge"></span>
+              </summary>
+              <div class="fold-body">
+                <p class="muted small fold-desc" data-i18n-html="extraApps.desc">
+                  按每个应用自己的黑/白名单自动写入正确字段：黑名单的“可见”写
+                  <code>extraOppositeAppList</code>，白名单的“可见”写 <code>extraAppList</code>。
+                </p>
+                <label class="field">
+                  <span data-i18n="extraApps.label">包名，一行一个或用逗号分隔</span>
+                  <textarea id="eaPackages" rows="3" placeholder="com.example.spy&#10;com.example.tool"></textarea>
+                </label>
+                <div class="form-row">
+                  <label class="field inline">
+                    <span data-i18n="extraApps.type">类型</span>
+                    <select id="eaVisibility">
+                      <option value="visible" data-i18n="extraApps.visible">额外可见</option>
+                      <option value="hidden" data-i18n="extraApps.hidden">额外不可见</option>
+                    </select>
+                  </label>
+                  <div class="quick-actions">
+                    <button id="eaAddBtn" class="btn primary" type="button" data-i18n="extraApps.add">添加</button>
+                    <button id="eaRemoveBtn" class="btn ghost" type="button" data-i18n="extraApps.remove">移除</button>
+                    <button id="eaClearBtn" class="btn danger-ghost" type="button" data-i18n="extraApps.clear">清空选中应用</button>
+                  </div>
+                </div>
+                <h3 class="subhead" data-i18n="extraApps.tableTitle">选中应用里的额外应用</h3>
+                <div id="extraAppsTable" class="table-wrap"></div>
+              </div>
+            </details>
+
+            <details id="templatesPanel" class="panel fold-panel">
+              <summary>
+                <h2 data-i18n="templates.panelTitle">模板</h2>
+                <span id="templatesPanelSelectedCount" class="badge"></span>
+              </summary>
+              <div class="fold-body">
+              <div class="two-col templates-col">
+                <section class="panel">
+                  <div class="panel-head">
+                    <div>
+                      <h2 data-i18n="templates.appTitle">应用模板</h2>
+                      <p class="muted small" data-i18n="templates.appDesc">
+                        黑名单模板会隐藏 appList 里的应用；白名单模板只让 appList 里的应用可见。模板模式必须与目标应用一致。
+                      </p>
+                    </div>
+                    <span id="templatesSelectedCount" class="badge"></span>
+                  </div>
+                  <div class="new-template-row">
+                    <input
+                      id="newAppTemplateName"
+                      type="text"
+                      placeholder="模板名"
+                      autocomplete="off"
+                      data-i18n-placeholder="templates.namePlaceholder"
+                    />
+                    <select id="newAppTemplateMode">
+                      <option value="blacklist" data-i18n="apps.modeBlacklist">黑名单</option>
+                      <option value="whitelist" data-i18n="apps.modeWhitelist">白名单</option>
+                    </select>
+                    <button id="createAppTemplateBtn" class="btn primary" type="button" data-i18n="templates.create">
+                      创建
+                    </button>
+                  </div>
+                  <div id="appTemplateList" class="template-list"></div>
+                </section>
+
+                <section class="panel">
+                  <div class="panel-head">
+                    <div>
+                      <h2 data-i18n="templates.settingsTitle">设置模板</h2>
+                      <p class="muted small" data-i18n="templates.settingsDesc">
+                        设置模板会覆盖目标应用读到的 SettingsProvider 值；同一组设置可以应用到多个应用。
+                      </p>
+                    </div>
+                    <span id="settingsTemplatesSelectedCount" class="badge"></span>
+                  </div>
+                  <div class="new-template-row">
+                    <input
+                      id="newSettingsTemplateName"
+                      type="text"
+                      placeholder="模板名"
+                      autocomplete="off"
+                      data-i18n-placeholder="templates.namePlaceholder"
+                    />
+                    <button id="createSettingsTemplateBtn" class="btn primary" type="button" data-i18n="templates.create">
+                      创建
+                    </button>
+                  </div>
+                  <div id="settingsTemplateList" class="template-list"></div>
+                </section>
+              </div>
+
+              <p class="hint" data-i18n="templates.selectionHint">
+                「应用到选中」使用的是「应用与预设」里勾选的目标应用；模板模式必须与目标应用一致。
+              </p>
+
+              <section id="templateEditor" class="panel template-editor" hidden>
+                <div class="panel-head">
+                  <div>
+                    <h2 id="templateEditorTitle" data-i18n="templates.editTitle">编辑模板</h2>
+                    <p id="templateEditorMeta" class="muted small"></p>
+                  </div>
+                  <button
+                    id="templateEditorClose"
+                    class="icon-btn"
+                    type="button"
+                    aria-label="关闭详情"
+                    data-i18n-aria-label="detail.close"
+                  >
+                    ×
+                  </button>
+                </div>
+                <div id="templateEditorBody"></div>
+              </section>
+              </div>
+            </details>
 
               <details id="markerPanel" class="panel marker-panel">
                 <summary>
@@ -258,255 +429,47 @@
                   </p>
                 </div>
               </details>
-
-              <section id="appDetailPanel" class="panel detail" hidden>
-                <div class="panel-head">
-                  <div>
-                    <h2 id="detailTitle" data-i18n="detail.title">应用详情</h2>
-                    <p id="detailMeta" class="muted small"></p>
-                  </div>
-                  <button id="detailClose" class="icon-btn" type="button" aria-label="关闭详情" data-i18n-aria-label="detail.close">×</button>
-                </div>
-                <div class="quick-actions">
-                  <button id="detailSelectOnly" class="btn ghost small" type="button" data-i18n="detail.only">
-                    只选中这个应用
-                  </button>
-                  <button id="detailRemoveAppBtn" class="btn danger-ghost small" type="button" data-i18n="detail.removeApp">
-                    移除应用配置
-                  </button>
-                </div>
-                <div id="detailBody"></div>
-              </section>
-            </div>
           </div>
-        </section>
+        </div>
 
-        <section id="tab-settings" class="tab-panel" role="tabpanel" hidden>
+        <div id="reviewExport" class="two-col export-col review-export">
           <section class="panel">
             <div class="panel-head">
               <div>
-                <h2 data-i18n="settings.title">设置预设</h2>
-                <p class="muted small" data-i18n="settings.desc">
-                  对选中的目标应用伪装 SettingsProvider 的值。和 HMA-OSS 的「设置预设」一致。
-                </p>
+                <h2 data-i18n="export.checkTitle">检查</h2>
+                <p class="muted small" data-i18n="export.checkDesc">导出前会检查结构，只警告不会自动改你的文件。</p>
               </div>
-              <span id="settingsPresetSelectedCount" class="badge"></span>
+              <span id="validationBadge" class="badge"></span>
             </div>
-            <div id="settingsPresetGrid" class="preset-grid"></div>
-            <div class="quick-actions">
-              <button id="clearSettingsPresetsBtn" class="btn danger-ghost small" type="button" data-i18n="settings.clear">
-                清空选中应用的全部设置预设
-              </button>
-            </div>
+            <div id="validationBox"></div>
+            <h3 class="subhead" data-i18n="export.diffTitle">变更摘要</h3>
+            <div id="diffSummary"></div>
+            <div id="diffList" class="diff-list"></div>
           </section>
-          <p class="hint" data-i18n="settings.note">
-            提醒：设置预设会改变目标应用读到的系统设置项，银行类应用可能出现异常；建议先只选中一个应用做小范围测试。
-          </p>
-        </section>
 
-        <section id="tab-extra-settings" class="tab-panel" role="tabpanel" hidden>
           <section class="panel">
             <div class="panel-head">
               <div>
-                <h2 data-i18n="extraSettings.title">额外设置</h2>
-                <p class="muted small" data-i18n-html="extraSettings.desc">
-                  直接写入 HMA-OSS 的 <code>extraSettings.settingsList</code>。同名同库会被替换。
-                </p>
+                <h2 data-i18n="export.exportTitle">导出</h2>
+                <p id="exportFileName" class="muted small"></p>
               </div>
-              <span id="extraSettingsSelectedCount" class="badge"></span>
             </div>
-            <div class="form-grid extra-setting-form">
-              <label class="field">
-                <span data-i18n="extraSettings.name">设置名</span>
-                <input id="esName" type="text" placeholder="adb_enabled" autocomplete="off" />
-              </label>
-              <label class="field">
-                <span data-i18n="extraSettings.value">值</span>
-                <input id="esValue" type="text" placeholder="0" autocomplete="off" />
-              </label>
-              <label class="field">
-                <span data-i18n="extraSettings.database">数据库</span>
-                <select id="esDb">
-                  <option value="global">global</option>
-                  <option value="secure">secure</option>
-                  <option value="system">system</option>
-                </select>
-              </label>
-              <label class="check">
-                <input id="esNull" type="checkbox" />
-                <span data-i18n="extraSettings.null">值设为 null（让目标应用读不到该项）</span>
-              </label>
-              <label class="check">
-                <input id="esHook" type="checkbox" />
-                <span data-i18n="extraSettings.hook">connectToHook（输入法类设置可能需要）</span>
-              </label>
-            </div>
-            <div class="quick-actions">
-              <button id="esAddBtn" class="btn primary" type="button" data-i18n="extraSettings.add">添加到选中应用</button>
-              <button id="esRemoveBtn" class="btn ghost" type="button" data-i18n="extraSettings.remove">从选中应用移除</button>
-              <button id="esClearBtn" class="btn danger-ghost" type="button" data-i18n="extraSettings.clear">清空选中应用的全部额外设置</button>
-            </div>
-            <h3 class="subhead" data-i18n="extraSettings.tableTitle">选中应用里的额外设置</h3>
-            <div id="extraSettingsTable" class="table-wrap"></div>
-          </section>
-        </section>
-
-        <section id="tab-extra-apps" class="tab-panel" role="tabpanel" hidden>
-          <section class="panel">
-            <div class="panel-head">
-              <div>
-                <h2 data-i18n="extraApps.title">额外应用</h2>
-                <p class="muted small" data-i18n-html="extraApps.desc">
-                  按每个应用自己的黑/白名单自动写入正确字段：黑名单的“可见”写
-                  <code>extraOppositeAppList</code>，白名单的“可见”写 <code>extraAppList</code>。
-                </p>
-              </div>
-              <span id="extraAppsSelectedCount" class="badge"></span>
-            </div>
-            <label class="field">
-              <span data-i18n="extraApps.label">包名，一行一个或用逗号分隔</span>
-              <textarea id="eaPackages" rows="3" placeholder="com.example.spy&#10;com.example.tool"></textarea>
+            <label class="check">
+              <input id="prettyJson" type="checkbox" />
+              <span data-i18n="export.pretty">格式化 JSON（体积更大，便于人工查看；HMA-OSS 两种都能导入）</span>
             </label>
-            <div class="form-row">
-              <label class="field inline">
-                <span data-i18n="extraApps.type">类型</span>
-                <select id="eaVisibility">
-                  <option value="visible" data-i18n="extraApps.visible">额外可见</option>
-                  <option value="hidden" data-i18n="extraApps.hidden">额外不可见</option>
-                </select>
-              </label>
-              <div class="quick-actions">
-                <button id="eaAddBtn" class="btn primary" type="button" data-i18n="extraApps.add">添加</button>
-                <button id="eaRemoveBtn" class="btn ghost" type="button" data-i18n="extraApps.remove">移除</button>
-                <button id="eaClearBtn" class="btn danger-ghost" type="button" data-i18n="extraApps.clear">清空选中应用</button>
-              </div>
+            <div class="stack-actions">
+              <button id="downloadBtn" class="btn primary" type="button" data-i18n="export.download">下载配置</button>
+              <button id="copyBtn" class="btn ghost" type="button" data-i18n="export.copy">复制 JSON</button>
+              <button id="resetBtn2" class="btn danger-ghost" type="button" data-i18n="export.reset">恢复原文件</button>
             </div>
-            <h3 class="subhead" data-i18n="extraApps.tableTitle">选中应用里的额外应用</h3>
-            <div id="extraAppsTable" class="table-wrap"></div>
-          </section>
-        </section>
-
-        <section id="tab-templates" class="tab-panel" role="tabpanel" hidden>
-          <div class="two-col templates-col">
-            <section class="panel">
-              <div class="panel-head">
-                <div>
-                  <h2 data-i18n="templates.appTitle">应用模板</h2>
-                  <p class="muted small" data-i18n="templates.appDesc">
-                    黑名单模板会隐藏 appList 里的应用；白名单模板只让 appList 里的应用可见。模板模式必须与目标应用一致。
-                  </p>
-                </div>
-                <span id="templatesSelectedCount" class="badge"></span>
-              </div>
-              <div class="new-template-row">
-                <input
-                  id="newAppTemplateName"
-                  type="text"
-                  placeholder="模板名"
-                  autocomplete="off"
-                  data-i18n-placeholder="templates.namePlaceholder"
-                />
-                <select id="newAppTemplateMode">
-                  <option value="blacklist" data-i18n="apps.modeBlacklist">黑名单</option>
-                  <option value="whitelist" data-i18n="apps.modeWhitelist">白名单</option>
-                </select>
-                <button id="createAppTemplateBtn" class="btn primary" type="button" data-i18n="templates.create">
-                  创建
-                </button>
-              </div>
-              <div id="appTemplateList" class="template-list"></div>
-            </section>
-
-            <section class="panel">
-              <div class="panel-head">
-                <div>
-                  <h2 data-i18n="templates.settingsTitle">设置模板</h2>
-                  <p class="muted small" data-i18n="templates.settingsDesc">
-                    设置模板会覆盖目标应用读到的 SettingsProvider 值；同一组设置可以应用到多个应用。
-                  </p>
-                </div>
-                <span id="settingsTemplatesSelectedCount" class="badge"></span>
-              </div>
-              <div class="new-template-row">
-                <input
-                  id="newSettingsTemplateName"
-                  type="text"
-                  placeholder="模板名"
-                  autocomplete="off"
-                  data-i18n-placeholder="templates.namePlaceholder"
-                />
-                <button id="createSettingsTemplateBtn" class="btn primary" type="button" data-i18n="templates.create">
-                  创建
-                </button>
-              </div>
-              <div id="settingsTemplateList" class="template-list"></div>
-            </section>
-          </div>
-
-          <p class="hint" data-i18n="templates.selectionHint">
-            「应用到选中」使用的是「应用与预设」里勾选的目标应用；模板模式必须与目标应用一致。
-          </p>
-
-          <section id="templateEditor" class="panel template-editor" hidden>
-            <div class="panel-head">
-              <div>
-                <h2 id="templateEditorTitle" data-i18n="templates.editTitle">编辑模板</h2>
-                <p id="templateEditorMeta" class="muted small"></p>
-              </div>
-              <button
-                id="templateEditorClose"
-                class="icon-btn"
-                type="button"
-                aria-label="关闭详情"
-                data-i18n-aria-label="detail.close"
-              >
-                ×
-              </button>
+            <div class="note" data-i18n-html="export.note">
+              <strong>导回 HMA-OSS：</strong>
+              主页 → 备份 &amp; 还原 → 还原配置 → 选择文件。保持「还原设置」勾选，应用列表用
+              <strong>覆盖</strong>，不要用「增量」。导入前建议先在 HMA-OSS 里再备份一次当前配置。
             </div>
-            <div id="templateEditorBody"></div>
           </section>
-        </section>
-
-        <section id="tab-export" class="tab-panel" role="tabpanel" hidden>
-          <div class="two-col export-col">
-            <section class="panel">
-              <div class="panel-head">
-                <div>
-                  <h2 data-i18n="export.checkTitle">检查</h2>
-                  <p class="muted small" data-i18n="export.checkDesc">导出前会检查结构，只警告不会自动改你的文件。</p>
-                </div>
-                <span id="validationBadge" class="badge"></span>
-              </div>
-              <div id="validationBox"></div>
-              <h3 class="subhead" data-i18n="export.diffTitle">变更摘要</h3>
-              <div id="diffSummary"></div>
-              <div id="diffList" class="diff-list"></div>
-            </section>
-
-            <section class="panel">
-              <div class="panel-head">
-                <div>
-                  <h2 data-i18n="export.exportTitle">导出</h2>
-                  <p id="exportFileName" class="muted small"></p>
-                </div>
-              </div>
-              <label class="check">
-                <input id="prettyJson" type="checkbox" />
-                <span data-i18n="export.pretty">格式化 JSON（体积更大，便于人工查看；HMA-OSS 两种都能导入）</span>
-              </label>
-              <div class="stack-actions">
-                <button id="downloadBtn" class="btn primary" type="button" data-i18n="export.download">下载配置</button>
-                <button id="copyBtn" class="btn ghost" type="button" data-i18n="export.copy">复制 JSON</button>
-                <button id="resetBtn2" class="btn danger-ghost" type="button" data-i18n="export.reset">恢复原文件</button>
-              </div>
-              <div class="note" data-i18n-html="export.note">
-                <strong>导回 HMA-OSS：</strong>
-                主页 → 备份 &amp; 还原 → 还原配置 → 选择文件。保持「还原设置」勾选，应用列表用
-                <strong>覆盖</strong>，不要用「增量」。导入前建议先在 HMA-OSS 里再备份一次当前配置。
-              </div>
-            </section>
-          </div>
-        </section>
+        </div>
       </section>
     </main>
 

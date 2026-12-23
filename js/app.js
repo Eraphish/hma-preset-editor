@@ -32,9 +32,7 @@
     search: "",
     modeFilter: "all",
     templateFilter: "",
-    detailPkg: null,
     editingTemplate: null,
-    activeTab: "apps",
     pretty: false,
     history: [],
     future: [],
@@ -224,7 +222,6 @@
     state.selected = new Set(Object.keys(cfg.scope));
     state.history = [];
     state.future = [];
-    state.detailPkg = null;
     state.editingTemplate = null;
     state.onlineMeta = false;
     state.onlineNames = {};
@@ -242,7 +239,6 @@
     els.dropzone.hidden = true;
     els.workspace.hidden = false;
     els.loadError.hidden = true;
-    switchTab("apps");
     renderAll();
   }
 
@@ -294,7 +290,6 @@
     state.cfg = C.clone(state.originalCfg);
     state.history = [];
     state.future = [];
-    state.detailPkg = null;
     if (state.cfg.scope) {
       state.selected = new Set(Object.keys(state.cfg.scope));
     }
@@ -385,7 +380,6 @@
       row.setAttribute("role", "option");
       row.setAttribute("aria-selected", state.selected.has(app.package) ? "true" : "false");
       if (state.selected.has(app.package)) row.classList.add("selected");
-      if (state.detailPkg === app.package) row.classList.add("current");
 
       var checkbox = document.createElement("input");
       checkbox.type = "checkbox";
@@ -557,7 +551,6 @@
     var selected = selectedPackages();
     renderAppTemplateList(selected);
     renderSettingsTemplateList(selected);
-    renderDetail();
     renderExport();
     renderFileBar();
     renderUndoRedo();
@@ -567,6 +560,9 @@
     if (!els.appTemplateList) return;
     var selected = selectedPackages();
     els.templatesSelectedCount.textContent = T("apps.presetSelectedBadge", {
+      n: selected.length
+    });
+    els.templatesPanelSelectedCount.textContent = T("apps.presetSelectedBadge", {
       n: selected.length
     });
     els.settingsTemplatesSelectedCount.textContent = T("apps.presetSelectedBadge", {
@@ -959,214 +955,6 @@
     els.markerStatus.textContent = parts.join(T("list.sep"));
   }
 
-  function detailSection(title) {
-    var section = el("div", "detail-section");
-    section.appendChild(el("h3", null, title));
-    return section;
-  }
-
-  function renderDetail() {
-    var pkg = state.detailPkg;
-    var app = pkg ? appData(pkg) : null;
-    if (!app) {
-      els.appDetailPanel.hidden = true;
-      return;
-    }
-    els.appDetailPanel.hidden = false;
-    var detailName = appDisplayName(pkg);
-    els.detailTitle.textContent = detailName || pkg;
-    clear(els.detailMeta);
-    if (detailName) {
-      els.detailMeta.appendChild(el("span", "mono", pkg));
-    }
-    els.detailMeta.appendChild(
-      tag(
-        app.useWhitelist ? T("mode.whitelist") : T("mode.blacklist"),
-        app.useWhitelist ? "mode-whitelist" : "mode-blacklist"
-      )
-    );
-    els.detailMeta.appendChild(
-      el("span", null, T("detail.metaPresets", { n: app.presets.length }))
-    );
-    if (app.templates.length) {
-      els.detailMeta.appendChild(
-        el("span", null, T("detail.metaTemplates", { names: app.templates.join(", ") }))
-      );
-    }
-
-    clear(els.detailBody);
-
-    var presetSection = detailSection(T("detail.presets"));
-    if (app.useWhitelist) {
-      presetSection.appendChild(
-        el(
-          "p",
-          "note warn-text",
-          T("detail.whitelistWarning")
-        )
-      );
-    }
-    var presetGrid = el("div", "toggle-grid");
-    C.APP_PRESETS.forEach(function (meta) {
-      var label = el("label", "toggle");
-      var checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = app.presets.indexOf(meta.id) >= 0;
-      checkbox.dataset.detailPreset = meta.id;
-      var text = el("span", null, presetLabel(meta));
-      text.appendChild(
-        el("small", null, lang() === "en" && meta.descEn ? meta.descEn : meta.desc)
-      );
-      label.appendChild(checkbox);
-      label.appendChild(text);
-      presetGrid.appendChild(label);
-    });
-    presetSection.appendChild(presetGrid);
-    els.detailBody.appendChild(presetSection);
-
-    var settingsSection = detailSection(T("detail.settings"));
-    var settingsGrid = el("div", "toggle-grid");
-    C.SETTINGS_PRESETS.forEach(function (meta) {
-      var label = el("label", "toggle");
-      var checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = app.settingsPresets.indexOf(meta.id) >= 0;
-      checkbox.dataset.detailSettingsPreset = meta.id;
-      var text = el("span", null, presetLabel(meta));
-      text.appendChild(
-        el("small", null, lang() === "en" && meta.descEn ? meta.descEn : meta.desc)
-      );
-      label.appendChild(checkbox);
-      label.appendChild(text);
-      settingsGrid.appendChild(label);
-    });
-    settingsSection.appendChild(settingsGrid);
-    els.detailBody.appendChild(settingsSection);
-
-    var extraSettingsSection = detailSection(T("detail.extraSettings"));
-    if (!app.extraSettings.length) {
-      extraSettingsSection.appendChild(el("p", "muted small", T("detail.none")));
-    } else {
-      var wrap = el("div", "table-wrap");
-      var table = el("table");
-      var thead = el("thead");
-      var hr = el("tr");
-      ["detail.settingName", "detail.value", "detail.database", ""].forEach(function (key) {
-        var title = key ? T(key) : "";
-        hr.appendChild(el("th", null, title));
-      });
-      thead.appendChild(hr);
-      table.appendChild(thead);
-      var tbody = el("tbody");
-      app.extraSettings.forEach(function (item) {
-        var norm = C.normalizeSetting(item);
-        var tr = el("tr");
-        tr.appendChild(el("td", "mono", norm.name));
-        tr.appendChild(el("td", "mono", displayValue(norm.value)));
-        tr.appendChild(el("td", null, norm.database));
-        var td = el("td");
-        var remove = button(T("detail.remove"), "danger-ghost small");
-        remove.dataset.detailSettingName = norm.name;
-        remove.dataset.detailSettingDb = norm.database;
-        td.appendChild(remove);
-        tr.appendChild(td);
-        tbody.appendChild(tr);
-      });
-      table.appendChild(tbody);
-      wrap.appendChild(table);
-      extraSettingsSection.appendChild(wrap);
-    }
-    els.detailBody.appendChild(extraSettingsSection);
-
-    var extraAppsSection = detailSection(T("detail.extraApps"));
-    var visible = app.useWhitelist ? app.extraAppList : app.extraOppositeAppList;
-    var hidden = app.useWhitelist ? app.extraOppositeAppList : app.extraAppList;
-    appendPillGroup(extraAppsSection, T("detail.visible"), visible, true);
-    appendPillGroup(extraAppsSection, T("detail.hidden"), hidden, false);
-    els.detailBody.appendChild(extraAppsSection);
-
-    var appTemplateSection = detailSection(T("detail.appTemplates"));
-    var appTemplates = C.listAppTemplates(state.cfg).filter(function (template) {
-      return template.isWhitelist === app.useWhitelist;
-    });
-    if (!appTemplates.length) {
-      appTemplateSection.appendChild(el("p", "muted small", T("detail.noTemplates")));
-    } else {
-      var appTemplateGrid = el("div", "toggle-grid");
-      appTemplates.forEach(function (template) {
-        var label = el("label", "toggle");
-        var checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.checked = app.templates.indexOf(template.name) >= 0;
-        checkbox.dataset.detailAppTemplate = template.name;
-        var text = el("span", null, template.name);
-        text.appendChild(
-          el("small", null, T("templates.appListCount", { n: template.appList.length }))
-        );
-        label.appendChild(checkbox);
-        label.appendChild(text);
-        appTemplateGrid.appendChild(label);
-      });
-      appTemplateSection.appendChild(appTemplateGrid);
-    }
-    var mismatched = app.templates.filter(function (name) {
-      var template = C.isObj(state.cfg.templates) ? state.cfg.templates[name] : null;
-      return C.isObj(template) && !!template.isWhitelist !== !!app.useWhitelist;
-    }).length;
-    if (mismatched) {
-      appTemplateSection.appendChild(
-        el("p", "hint warn-text", T("detail.mismatchedTemplates", { n: mismatched }))
-      );
-    }
-    els.detailBody.appendChild(appTemplateSection);
-
-    var settingsTemplateSection = detailSection(T("detail.settingsTemplates"));
-    var settingsTemplates = C.listSettingsTemplates(state.cfg);
-    if (!settingsTemplates.length) {
-      settingsTemplateSection.appendChild(el("p", "muted small", T("detail.none")));
-    } else {
-      var settingsTemplateGrid = el("div", "toggle-grid");
-      settingsTemplates.forEach(function (template) {
-        var label = el("label", "toggle");
-        var checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.checked =
-          C.asArray(state.cfg.scope[app.package].applySettingTemplates).indexOf(template.name) >= 0;
-        checkbox.dataset.detailSettingsTemplate = template.name;
-        var text = el("span", null, template.name);
-        text.appendChild(
-          el("small", null, T("templates.settingsCount", { n: template.items.length }))
-        );
-        label.appendChild(checkbox);
-        label.appendChild(text);
-        settingsTemplateGrid.appendChild(label);
-      });
-      settingsTemplateSection.appendChild(settingsTemplateGrid);
-    }
-    els.detailBody.appendChild(settingsTemplateSection);
-  }
-
-  function appendPillGroup(parent, title, values, visible) {
-    var p = el("p", "muted small", title);
-    parent.appendChild(p);
-    if (!values.length) {
-      parent.appendChild(el("p", "muted small", T("detail.none")));
-      return;
-    }
-    var pills = el("div", "pill-list");
-    values.forEach(function (target) {
-      var pill = el("span", "pill", target);
-      var remove = el("button", null, "×");
-      remove.type = "button";
-      remove.dataset.detailApp = target;
-      remove.dataset.detailAppVisible = visible ? "1" : "0";
-      remove.setAttribute("aria-label", T("detail.removeAria", { name: target }));
-      pill.appendChild(remove);
-      pills.appendChild(pill);
-    });
-    parent.appendChild(pills);
-  }
-
   function displayValue(value) {
     if (value === null) return "null";
     if (value === "") return '""';
@@ -1443,7 +1231,6 @@
     renderPresetGrid();
     renderSettingsGrid();
     renderMarkerStatus();
-    renderDetail();
     renderExtraSettings();
     renderExtraApps();
     renderTemplates();
@@ -1536,21 +1323,28 @@
     }
   }
 
-  function removeCurrentApp() {
-    var pkg = state.detailPkg;
-    if (!pkg) return;
-    if (!window.confirm(T("confirm.removeApp", { pkg: pkg }))) return;
+  function removeSelectedApps() {
+    var packages = selectedPackages();
+    if (!packages.length) {
+      toast(T("toast.selectApps"));
+      return;
+    }
+    if (!window.confirm(T("confirm.removeApps", { n: packages.length }))) return;
     var before = JSON.stringify(state.cfg);
-    var result = C.removeApp(state.cfg, pkg);
-    if (!result.ok) {
-      toast(T("toast.appRemoveFailed"), "error");
+    var removed = 0;
+    packages.forEach(function (pkg) {
+      if (C.removeApp(state.cfg, pkg).ok) removed++;
+    });
+    if (!removed) {
+      toast(T("toast.noChange"));
       return;
     }
     pushHistory(before);
-    state.selected.delete(pkg);
-    state.detailPkg = null;
+    packages.forEach(function (pkg) {
+      state.selected.delete(pkg);
+    });
     renderAll();
-    toast(T("toast.appRemoved", { pkg: pkg }), "ok");
+    toast(T("toast.appsRemoved", { n: removed }), "ok");
   }
 
   function renderQuickAddOptions() {
@@ -1832,38 +1626,6 @@
     }, T("toast.extraAppsCleared"));
   }
 
-  function toggleDetailPreset(presetId, checked) {
-    var pkg = state.detailPkg;
-    if (!pkg) return;
-    mutate(function () {
-      return C.setPreset(state.cfg, [pkg], presetId, checked ? "add" : "remove");
-    });
-  }
-
-  function toggleDetailSettingsPreset(presetId, checked) {
-    var pkg = state.detailPkg;
-    if (!pkg) return;
-    mutate(function () {
-      return C.setSettingsPreset(state.cfg, [pkg], presetId, checked ? "add" : "remove");
-    });
-  }
-
-  function removeDetailSetting(name, database) {
-    var pkg = state.detailPkg;
-    if (!pkg) return;
-    mutate(function () {
-      return C.removeExtraSetting(state.cfg, [pkg], name, database);
-    });
-  }
-
-  function removeDetailExtraApp(target, visible) {
-    var pkg = state.detailPkg;
-    if (!pkg) return;
-    mutate(function () {
-      return C.setExtraApp(state.cfg, [pkg], target, visible, "remove");
-    });
-  }
-
   function openTemplateEditor(type, name) {
     state.editingTemplate = { type: type, name: name };
     renderTemplates();
@@ -2100,22 +1862,6 @@
     );
   }
 
-  function toggleDetailAppTemplate(name, checked) {
-    var pkg = state.detailPkg;
-    if (!pkg) return;
-    mutate(function () {
-      return C.applyAppTemplate(state.cfg, [pkg], name, checked ? "add" : "remove").changed;
-    });
-  }
-
-  function toggleDetailSettingsTemplate(name, checked) {
-    var pkg = state.detailPkg;
-    if (!pkg) return;
-    mutate(function () {
-      return C.applySettingsTemplate(state.cfg, [pkg], name, checked ? "add" : "remove").changed;
-    });
-  }
-
   /* ------------------------------------------------------------------ */
   /* 标记模板                                                           */
   /* ------------------------------------------------------------------ */
@@ -2142,7 +1888,7 @@
     var validation = C.validateConfig(state.cfg, lang());
     if (validation.errors.length) {
       toast(T("toast.markerConfigErrors"), "error");
-      switchTab("export");
+      showReviewExport();
       return;
     }
     var base = C.clone(state.cfg);
@@ -2194,7 +1940,6 @@
     els.modeFilter.value = "all";
     els.templateFilter.value = "";
     setSelection(packages);
-    switchTab("apps");
     toast(T("toast.markerSelected", { n: packages.length }), "ok");
   }
 
@@ -2249,11 +1994,18 @@
     }, 1500);
   }
 
+  function showReviewExport() {
+    if (!els.reviewExport) return;
+    if (typeof els.reviewExport.scrollIntoView === "function") {
+      els.reviewExport.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
   function downloadConfig() {
     var validation = C.validateConfig(state.cfg, lang());
     if (validation.errors.length) {
       toast(T("toast.exportErrors"), "error");
-      switchTab("export");
+      showReviewExport();
       return;
     }
     var text = C.serialize(state.cfg, els.prettyJson.checked);
@@ -2265,7 +2017,7 @@
     var validation = C.validateConfig(state.cfg, lang());
     if (validation.errors.length) {
       toast(T("toast.exportErrors"), "error");
-      switchTab("export");
+      showReviewExport();
       return;
     }
     var text = C.serialize(state.cfg, els.prettyJson.checked);
@@ -2303,7 +2055,6 @@
     if (!state.history.length) return;
     state.future.push(JSON.stringify(state.cfg));
     state.cfg = JSON.parse(state.history.pop());
-    if (state.detailPkg && !state.cfg.scope[state.detailPkg]) state.detailPkg = null;
     renderAll();
     toast(T("toast.undone"));
   }
@@ -2312,29 +2063,8 @@
     if (!state.future.length) return;
     state.history.push(JSON.stringify(state.cfg));
     state.cfg = JSON.parse(state.future.pop());
-    if (state.detailPkg && !state.cfg.scope[state.detailPkg]) state.detailPkg = null;
     renderAll();
     toast(T("toast.redone"));
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* 标签页                                                             */
-  /* ------------------------------------------------------------------ */
-
-  function switchTab(name) {
-    state.activeTab = name;
-    document.querySelectorAll(".tab").forEach(function (tab) {
-      var active = tab.dataset.tab === name;
-      tab.classList.toggle("active", active);
-      tab.setAttribute("aria-selected", active ? "true" : "false");
-    });
-    document.querySelectorAll(".tab-panel").forEach(function (panel) {
-      panel.hidden = panel.id !== "tab-" + name;
-    });
-    if (name === "export") renderExport();
-    if (name === "extra-settings") renderExtraSettings();
-    if (name === "extra-apps") renderExtraApps();
-    if (name === "templates") renderTemplates();
   }
 
   /* ------------------------------------------------------------------ */
@@ -2374,10 +2104,10 @@
     els.markerName = $("markerName");
     els.markerPlaceholder = $("markerPlaceholder");
     els.markerStatus = $("markerStatus");
-    els.appDetailPanel = $("appDetailPanel");
     els.appTemplateList = $("appTemplateList");
     els.settingsTemplateList = $("settingsTemplateList");
     els.templatesSelectedCount = $("templatesSelectedCount");
+    els.templatesPanelSelectedCount = $("templatesPanelSelectedCount");
     els.settingsTemplatesSelectedCount = $("settingsTemplatesSelectedCount");
     els.newAppTemplateName = $("newAppTemplateName");
     els.newAppTemplateMode = $("newAppTemplateMode");
@@ -2389,12 +2119,6 @@
     els.templateEditorMeta = $("templateEditorMeta");
     els.templateEditorBody = $("templateEditorBody");
     els.templateEditorClose = $("templateEditorClose");
-    els.detailTitle = $("detailTitle");
-    els.detailMeta = $("detailMeta");
-    els.detailBody = $("detailBody");
-    els.detailClose = $("detailClose");
-    els.detailSelectOnly = $("detailSelectOnly");
-    els.detailRemoveAppBtn = $("detailRemoveAppBtn");
     els.esName = $("esName");
     els.esValue = $("esValue");
     els.esDb = $("esDb");
@@ -2411,10 +2135,13 @@
     els.eaClearBtn = $("eaClearBtn");
     els.extraAppsTable = $("extraAppsTable");
     els.extraAppsSelectedCount = $("extraAppsSelectedCount");
+    els.removeAppsBtn = $("removeAppsBtn");
     els.validationBadge = $("validationBadge");
     els.validationBox = $("validationBox");
     els.diffSummary = $("diffSummary");
     els.diffList = $("diffList");
+    els.reviewExport = $("reviewExport");
+    els.jumpExportBtn = $("jumpExportBtn");
     els.exportFileName = $("exportFileName");
     els.downloadBtn = $("downloadBtn");
     els.copyBtn = $("copyBtn");
@@ -2541,10 +2268,10 @@
       });
       renderAll();
     });
+    els.removeAppsBtn.addEventListener("click", removeSelectedApps);
 
-    els.warningBadge.addEventListener("click", function () {
-      switchTab("export");
-    });
+    els.warningBadge.addEventListener("click", showReviewExport);
+    els.jumpExportBtn.addEventListener("click", showReviewExport);
 
     els.appList.addEventListener("change", function (event) {
       var checkbox = event.target.closest("input[type=checkbox][data-pkg]");
@@ -2558,12 +2285,8 @@
       if (event.target.closest("input, button, a, label")) return;
       var row = event.target.closest(".app-row");
       if (!row) return;
-      state.detailPkg = row.dataset.pkg;
-      renderAppList();
-      renderDetail();
-      if (els.appDetailPanel && !els.appDetailPanel.hidden) {
-        els.appDetailPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }
+      setSelection([row.dataset.pkg]);
+      toast(T("toast.onlySelected", { pkg: row.dataset.pkg }), "ok");
     });
 
     els.presetGrid.addEventListener("click", function (event) {
@@ -2588,56 +2311,6 @@
     $("makeMarkerBtn").addEventListener("click", makeMarker);
     $("selectMarkerBtn").addEventListener("click", selectByMarker);
     $("removeMarkerBtn").addEventListener("click", removeMarker);
-
-    els.detailClose.addEventListener("click", function () {
-      state.detailPkg = null;
-      els.appDetailPanel.hidden = true;
-      renderAppList();
-    });
-    els.detailSelectOnly.addEventListener("click", function () {
-      if (!state.detailPkg) return;
-      setSelection([state.detailPkg]);
-      toast(T("toast.onlySelected", { pkg: state.detailPkg }), "ok");
-    });
-    els.detailRemoveAppBtn.addEventListener("click", removeCurrentApp);
-    els.detailBody.addEventListener("change", function (event) {
-      var preset = event.target.closest("input[data-detail-preset]");
-      if (preset) {
-        toggleDetailPreset(preset.dataset.detailPreset, preset.checked);
-        return;
-      }
-      var settingsPreset = event.target.closest("input[data-detail-settings-preset]");
-      if (settingsPreset) {
-        toggleDetailSettingsPreset(settingsPreset.dataset.detailSettingsPreset, settingsPreset.checked);
-        return;
-      }
-      var appTemplate = event.target.closest("input[data-detail-app-template]");
-      if (appTemplate) {
-        toggleDetailAppTemplate(appTemplate.dataset.detailAppTemplate, appTemplate.checked);
-        return;
-      }
-      var settingsTemplate = event.target.closest("input[data-detail-settings-template]");
-      if (settingsTemplate) {
-        toggleDetailSettingsTemplate(
-          settingsTemplate.dataset.detailSettingsTemplate,
-          settingsTemplate.checked
-        );
-      }
-    });
-    els.detailBody.addEventListener("click", function (event) {
-      var setting = event.target.closest("button[data-detail-setting-name]");
-      if (setting) {
-        removeDetailSetting(setting.dataset.detailSettingName, setting.dataset.detailSettingDb);
-        return;
-      }
-      var extraApp = event.target.closest("button[data-detail-app]");
-      if (extraApp) {
-        removeDetailExtraApp(
-          extraApp.dataset.detailApp,
-          extraApp.dataset.detailAppVisible === "1"
-        );
-      }
-    });
 
     els.esNull.addEventListener("change", function () {
       els.esValue.disabled = els.esNull.checked;
@@ -2783,12 +2456,6 @@
       }
     });
 
-    document.querySelectorAll(".tab").forEach(function (tab) {
-      tab.addEventListener("click", function () {
-        switchTab(tab.dataset.tab);
-      });
-    });
-
     window.addEventListener("keydown", function (event) {
       var meta = event.ctrlKey || event.metaKey;
       if (!meta) return;
@@ -2817,6 +2484,6 @@
     bind();
     updateLangButton();
     renderQuickAddOptions();
-    switchTab("apps");
+    renderAll();
   });
 })();

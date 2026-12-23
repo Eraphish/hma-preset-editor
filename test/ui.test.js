@@ -93,7 +93,15 @@ test("页面启动、拖入配置并渲染应用列表", async () => {
   const doc = w.document;
 
   assert.equal(doc.getElementById("workspace").hidden, true);
-  assert.equal(doc.querySelectorAll(".tab").length, 6);
+  assert.equal(doc.querySelectorAll(".tab").length, 0);
+  assert.equal(doc.querySelector(".tabs"), null);
+  assert.ok(doc.getElementById("presetGrid"));
+  assert.ok(doc.getElementById("settingsPresetGrid"));
+  assert.equal(doc.getElementById("extraSettingsPanel").open, false);
+  assert.equal(doc.getElementById("extraAppsPanel").open, false);
+  assert.equal(doc.getElementById("templatesPanel").open, false);
+  assert.equal(doc.getElementById("markerPanel").open, false);
+  assert.ok(doc.getElementById("reviewExport"));
 
   await loadConfig(dom, SAMPLE);
 
@@ -130,16 +138,14 @@ test("从零创建空白配置、添加应用并移除", async () => {
   assert.match(doc.getElementById("toast").textContent, /已添加应用/);
   assert.equal(doc.getElementById("dirtyBadge").hidden, false);
 
-  doc.querySelector('.tab[data-tab="export"]').click();
   assert.match(doc.getElementById("diffList").textContent, /com\.example\.fresh/);
-  doc.querySelector('.tab[data-tab="apps"]').click();
 
   doc.querySelector(".app-row").click();
-  assert.equal(doc.getElementById("appDetailPanel").hidden, false);
-  doc.getElementById("detailRemoveAppBtn").click();
+  assert.equal(doc.querySelectorAll(".app-row.selected").length, 1);
+  assert.match(doc.getElementById("toast").textContent, /只选中了 com\.example\.fresh/);
+  doc.getElementById("removeAppsBtn").click();
   assert.equal(doc.querySelectorAll(".app-row").length, 0);
-  assert.equal(doc.getElementById("appDetailPanel").hidden, true);
-  assert.match(doc.getElementById("toast").textContent, /已从配置移除/);
+  assert.match(doc.getElementById("toast").textContent, /已从配置移除 1 个应用/);
 });
 
 test("内置名单可快速添加银行金融应用并显示离线名称", async () => {
@@ -222,7 +228,6 @@ test("批量添加预设、导出摘要、撤销", async () => {
   assert.match(doc.getElementById("toast").textContent, /已更新 3 个应用/);
   assert.equal(doc.getElementById("dirtyBadge").hidden, false);
 
-  doc.querySelector('.tab[data-tab="export"]').click();
   assert.equal(doc.querySelectorAll("#diffList .diff-row").length, 3);
   const chips = Array.from(doc.querySelectorAll("#diffList .chip")).map(
     (chip) => chip.textContent
@@ -233,7 +238,6 @@ test("批量添加预设、导出摘要、撤销", async () => {
   );
   assert.deepEqual(metrics, ["3", "3", "5", "5"]);
 
-  doc.querySelector('.tab[data-tab="apps"]').click();
   doc.getElementById("undoBtn").click();
   await tick();
   assert.match(cardByTitle(doc, "检测器应用").textContent, /2 \/ 5/);
@@ -268,7 +272,7 @@ test("额外设置与额外可见应用可以写入并展示", async () => {
   const doc = w.document;
   await loadConfig(dom, SAMPLE);
 
-  doc.querySelector('.tab[data-tab="extra-settings"]').click();
+  doc.getElementById("extraSettingsPanel").open = true;
   doc.getElementById("esName").value = "adb_enabled";
   doc.getElementById("esValue").value = "0";
   doc.getElementById("esAddBtn").click();
@@ -276,7 +280,7 @@ test("额外设置与额外可见应用可以写入并展示", async () => {
   assert.match(doc.getElementById("extraSettingsTable").textContent, /adb_enabled/);
   assert.match(doc.getElementById("extraSettingsTable").textContent, /5/);
 
-  doc.querySelector('.tab[data-tab="extra-apps"]').click();
+  doc.getElementById("extraAppsPanel").open = true;
   doc.getElementById("eaPackages").value = "com.example.spy";
   doc.getElementById("eaAddBtn").click();
   await tick();
@@ -327,7 +331,7 @@ test("模板：新建、编辑、应用到选中和删除", async () => {
   const doc = dom.window.document;
   await loadConfig(dom, SAMPLE);
 
-  doc.querySelector('.tab[data-tab="templates"]').click();
+  doc.getElementById("templatesPanel").open = true;
   doc.getElementById("newAppTemplateName").value = "测试模板";
   doc.getElementById("newAppTemplateMode").value = "blacklist";
   doc.getElementById("createAppTemplateBtn").click();
@@ -345,19 +349,12 @@ test("模板：新建、编辑、应用到选中和删除", async () => {
   await tick();
   assert.match(doc.getElementById("toast").textContent, /4/);
 
-  doc.querySelector('.tab[data-tab="apps"]').click();
   const chat = Array.from(doc.querySelectorAll(".app-row")).find(
     (row) => row.dataset.pkg === "com.example.chat"
   );
-  chat.click();
-  await tick();
-  const appCheckbox = doc.querySelector(
-    'input[data-detail-app-template="测试模板"]'
-  );
-  assert.ok(appCheckbox);
-  assert.equal(appCheckbox.checked, true);
+  assert.match(chat.textContent, /模板：2/);
+  assert.equal(doc.querySelectorAll(".app-row.selected").length, 5);
 
-  doc.querySelector('.tab[data-tab="templates"]').click();
   doc.getElementById("newSettingsTemplateName").value = "测试设置";
   doc.getElementById("createSettingsTemplateBtn").click();
   await tick();
@@ -376,11 +373,48 @@ test("模板：新建、编辑、应用到选中和删除", async () => {
   assert.doesNotMatch(doc.getElementById("settingsTemplateList").textContent, /测试设置/);
 });
 
+test("应用页合并应用与设置预设，点击行只选中单个应用", async () => {
+  const dom = boot();
+  const doc = dom.window.document;
+  await loadConfig(dom, SAMPLE);
+
+  assert.equal(doc.querySelectorAll(".tab").length, 0);
+  assert.ok(doc.getElementById("presetGrid"));
+  assert.ok(doc.getElementById("settingsPresetGrid"));
+  assert.equal(doc.getElementById("extraSettingsPanel").open, false);
+  assert.equal(doc.getElementById("templatesPanel").open, false);
+
+  const settingsCard = cardByTitle(doc, "开发者选项");
+  assert.ok(settingsCard);
+  assert.match(settingsCard.textContent, /全部 1/);
+  assert.match(settingsCard.textContent, /已选 1/);
+  settingsCard.querySelector('button[data-action="add"]').click();
+  await tick();
+  assert.match(cardByTitle(doc, "开发者选项").textContent, /5 \/ 5/);
+  assert.match(doc.getElementById("toast").textContent, /已更新 4 个应用/);
+
+  doc.getElementById("undoBtn").click();
+  await tick();
+  assert.match(cardByTitle(doc, "开发者选项").textContent, /1 \/ 5/);
+
+  const reader = Array.from(doc.querySelectorAll(".app-row")).find(
+    (row) => row.dataset.pkg === "com.example.reader"
+  );
+  assert.ok(reader);
+  reader.click();
+  await tick();
+  const selectedRows = doc.querySelectorAll(".app-row.selected");
+  assert.equal(selectedRows.length, 1);
+  assert.equal(selectedRows[0].dataset.pkg, "com.example.reader");
+  assert.match(doc.getElementById("selectionSummary").textContent, /1 \/ 5/);
+  assert.match(cardByTitle(doc, "检测器应用").textContent, /已选 0/);
+});
+
 test("英文界面、手动语言切换和浏览器语言自动检测", async () => {
   const en = boot("en");
   const enDoc = en.window.document;
   await loadConfig(en, SAMPLE);
-  assert.equal(enDoc.querySelector("#tab-apps .app-picker h2").textContent, "Target apps");
+  assert.equal(enDoc.querySelector(".app-picker h2").textContent, "Target apps");
   assert.match(enDoc.getElementById("selectionSummary").textContent, /Selected 5 \/ 5 enabled apps/);
   const enCard = cardByTitle(enDoc, "Detector apps");
   assert.ok(enCard);
@@ -388,13 +422,13 @@ test("英文界面、手动语言切换和浏览器语言自动检测", async ()
 
   enDoc.getElementById("langBtn").click();
   await tick();
-  assert.equal(enDoc.querySelector("#tab-apps .app-picker h2").textContent, "目标应用");
+  assert.equal(enDoc.querySelector(".app-picker h2").textContent, "目标应用");
   assert.equal(enDoc.documentElement.lang, "zh-CN");
   assert.match(enDoc.getElementById("langBtn").textContent, /EN/);
 
   const auto = boot(null, "en-US");
   await loadConfig(auto, SAMPLE);
-  assert.equal(auto.window.document.querySelector("#tab-apps .app-picker h2").textContent, "Target apps");
+  assert.equal(auto.window.document.querySelector(".app-picker h2").textContent, "Target apps");
 });
 
 test("非法 JSON 会显示错误且不进入编辑器", async () => {

@@ -712,23 +712,25 @@ button.badge {
   justify-content: flex-end;
 }
 
-/* working set + tabs */
+/* working set */
 
 .workbench {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--line-strong);
   margin-bottom: 16px;
+  padding: 0 2px 10px;
 }
 
 .workbench-set {
   display: flex;
   align-items: baseline;
   gap: 9px;
-  padding: 0 2px 10px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .workbench-label {
@@ -751,62 +753,6 @@ button.badge {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.tabs {
-  display: flex;
-  gap: 2px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  overflow-x: auto;
-  margin-bottom: 0;
-  scrollbar-width: none;
-}
-
-.tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.tab {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 640;
-  padding: 9px 12px 10px;
-  border-radius: 7px 7px 0 0;
-  cursor: pointer;
-  white-space: nowrap;
-  position: relative;
-}
-
-.tab:hover {
-  color: var(--text);
-  background: var(--surface);
-}
-
-.tab.active {
-  color: var(--text);
-  background: var(--surface);
-  box-shadow: inset 0 -3px 0 var(--ink);
-}
-
-.tab.active::before {
-  content: "";
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 0;
-  height: 3px;
-  background: var(--accent);
-  border-radius: 2px 2px 0 0;
-}
-
-.tab-panel {
-  margin-bottom: 30px;
 }
 
 /* ---------- layout / panels ---------- */
@@ -904,6 +850,10 @@ button.badge {
   margin: 10px 0;
 }
 
+.app-list-actions {
+  margin: 8px 0 0;
+}
+
 .app-list {
   max-height: 54vh;
   overflow: auto;
@@ -935,11 +885,6 @@ button.badge {
 .app-row.selected {
   background: color-mix(in srgb, var(--accent-weak) 55%, var(--surface-2));
   box-shadow: inset 4px 0 0 var(--accent);
-}
-
-.app-row.current {
-  background: var(--surface);
-  box-shadow: inset 4px 0 0 var(--text);
 }
 
 .app-row input[type="checkbox"] {
@@ -1095,6 +1040,78 @@ button.badge {
   font-size: 12.5px;
 }
 
+.preset-block {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.preset-block .panel-head {
+  margin-bottom: 12px;
+}
+
+.preset-block .hint {
+  margin-bottom: 0;
+}
+
+/* ---------- collapsible operation panels ---------- */
+
+.panel.fold-panel {
+  padding: 0;
+  overflow: hidden;
+}
+
+.fold-panel > summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 18px;
+  list-style: none;
+}
+
+.fold-panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold-panel > summary::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--text);
+  border-bottom: 2px solid var(--text);
+  transform: rotate(-45deg) translate(-1px, -2px);
+  transition: transform 0.14s ease;
+}
+
+.fold-panel[open] > summary::before {
+  transform: rotate(45deg) translate(-1px, -2px);
+}
+
+.fold-panel > summary h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.fold-panel > summary .badge {
+  margin-left: auto;
+}
+
+.fold-panel[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.fold-body {
+  padding: 16px 18px 18px;
+}
+
+.fold-desc {
+  margin: 0 0 12px;
+  max-width: 72ch;
+}
+
 /* ---------- marker ---------- */
 
 .marker-panel summary {
@@ -1173,67 +1190,7 @@ button.badge {
   color: var(--text);
 }
 
-/* ---------- app detail ---------- */
-
-.detail {
-  scroll-margin-top: 84px;
-  border: 1.5px solid var(--text);
-  box-shadow: var(--sheet-shadow);
-}
-
-.detail-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-
-.detail-section {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-
-.detail-section h3 {
-  font-size: 13px;
-  font-weight: 700;
-  margin: 0 0 8px;
-  color: var(--text-soft);
-}
-
-.toggle-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 7px;
-}
-
-.toggle {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  padding: 8px 9px;
-  background: var(--surface-2);
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-.toggle:has(input:checked) {
-  border-color: var(--accent-strong);
-  background: var(--accent-weak);
-}
-
-.toggle input {
-  margin-top: 2px;
-  flex: 0 0 auto;
-}
-
-.toggle span small {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
-}
+/* ---------- package pills ---------- */
 
 .pill-list {
   display: flex;
@@ -1478,6 +1435,11 @@ td.mono {
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
 }
 
+.review-export {
+  margin-top: 16px;
+  scroll-margin-top: 78px;
+}
+
 .stack-actions {
   display: flex;
   flex-direction: column;
@@ -1677,39 +1639,11 @@ td.mono {
     max-width: 460px;
   }
 
-  .workbench {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .workbench-set {
-    padding-bottom: 0;
-  }
-
-  .tabs {
-    border-top: 1px solid var(--line);
-    padding-top: 4px;
-  }
 }
 
 @media (max-width: 720px) {
   .wrap {
     width: min(100% - 22px, 1240px);
-  }
-
-  .tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    overflow: visible;
-    width: 100%;
-  }
-
-  .tab {
-    width: 100%;
-    text-align: center;
-    padding: 8px 6px 9px;
-    font-size: 13px;
   }
 
   .topbar-inner {
@@ -1777,6 +1711,14 @@ td.mono {
   }
 
   .panel {
+    padding: 14px;
+  }
+
+  .fold-panel > summary {
+    padding: 14px;
+  }
+
+  .fold-body {
     padding: 14px;
   }
 

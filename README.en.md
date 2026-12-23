@@ -19,7 +19,9 @@ A static, offline editor for HMA-OSS config backups. Drop an HMA-OSS JSON backup
 
 - **Target selection**
   - All enabled apps in `scope` are selected by default
-  - The “Working set” bar always shows the current targets, so you can confirm the batch scope from any tab
+  - Click an app row to select only that app; use the checkboxes to select several. App presets, settings presets, extra settings, extra apps and templates all act on the selected apps
+  - The “Working set” bar always shows the current targets, so you can confirm the batch scope anywhere on the page
+  - Remove the configs of the selected apps (their presets, extra settings and extra apps go with them)
   - Search package names, filter by blacklist/whitelist, filter by applied template
   - Select all / none / invert, applied to the current filtered result
   - Preselect targets in HMA-OSS with a blacklist template, then use “Select by marker”
@@ -32,6 +34,7 @@ A static, offline editor for HMA-OSS config backups. Drop an HMA-OSS JSON backup
 - **Extra apps**: extra visible / extra hidden, written to the correct field for each app's mode
 - **Template management**: create app and settings templates in the editor, rename them, change modes, edit appList / settings and apply them to selected apps
 - **Safety checks**: structure validation, unknown-preset warnings, change summary, per-app diff
+- **Single-page workspace**: after picking targets, work on app presets, settings presets, extra settings, extra apps and templates in one modification area; uncommon sections are collapsed by default, with review and export at the bottom
 - **Clear actions**: clear all app presets / settings presets / extra settings on selected apps
 - **Bilingual UI**: automatic Chinese/English selection from the browser language, plus a manual toggle
 - **Editing**: undo / redo, reset to loaded file, pretty export, copy JSON
@@ -61,9 +64,9 @@ You can also use “Quick add” to add the banking/finance or Chinese app group
 
 1. In HMA-OSS, export a backup: Home → Backup & restore → Backup config.
 2. Drop the JSON into the editor.
-3. In “Apps & presets”, pick target apps (all selected by default) and use “+ Selected / − Selected” on preset cards.
-4. Optionally continue in “Settings presets”, “Extra settings” and “Extra apps”.
-5. Open “Review & export”, check validation and the diff, then download `*.edited.json`.
+3. Pick target apps on the left (all selected by default), then use “+ Selected / − Selected” on the app preset and settings preset cards in the modification area.
+4. Optionally expand “Extra settings”, “Extra apps” or “Templates” in the same area; uncommon sections are collapsed by default.
+5. Click “Review & export” at the top or scroll to the bottom of the modification area, check validation and the diff, then download `*.edited.json`.
 6. Move the file to your phone and restore it in HMA-OSS: Home → Backup & restore → Restore config → choose the file.
 
 > Make a fresh HMA-OSS backup before importing. Keep “Restore settings” checked and use **Overwrite** for the app list, not “Append”. Append keeps existing app configs, so the editor changes would not apply.
@@ -114,7 +117,7 @@ Each card shows “all N / selected M”. Buttons apply only to the selected tar
 - **+ Selected**: append the preset, skip if already present (idempotent).
 - **− Selected**: remove only this preset, keep the others.
 
-Click a row on the left to inspect and toggle presets for a single app. To remove every app preset at once, use “Clear all app presets on selected apps”.
+To act on a single app, click its row on the left to select only that app (use the checkboxes for multiple apps), then add or remove presets with the cards. Settings presets live in the “Settings presets” section of the same modification area; extra settings, extra apps and templates are collapsed by default and open by clicking their titles. To remove every app preset at once, use “Clear all app presets on selected apps”.
 
 > HMA-OSS's `applyPresets` is **blacklist-style**. Even on a whitelist app, matched packages are hidden rather than treated as a visible list. The editor warns before adding presets to whitelist apps.
 
@@ -130,17 +133,19 @@ Click a row on the left to inspect and toggle presets for a single app. To remov
 
 ### Templates
 
-The “Templates” tab lets you create and edit templates without preparing them in HMA-OSS first.
+The collapsible “Templates” section lets you create and edit templates without preparing them in HMA-OSS first.
 
 - **App templates**: a blacklist template hides the packages in `appList`; a whitelist template makes only those packages visible. The template mode must match the target app; mismatched apps are skipped with a notice.
 - **Settings templates**: a reusable set of `SettingsProvider` overrides. Same name + database replaces the previous item.
 - Renaming updates every app's `applyTemplates` / `applySettingTemplates` reference; changing the mode removes references from mismatched apps.
 - Templates with an empty `appList` or empty settings list are removed by HMA-OSS on export; use “Add placeholder (marker)” for marker templates.
-- The single-app details panel also lets you toggle app and settings templates directly.
+- To apply a template to a single app, click its row to select only it, then use “Apply to selected” in “Templates”.
 
 ![Template editor](screenshots/en-07-template-editor.png)
 
 ### Settings presets
+
+Settings presets share the same modification area with app presets.
 
 | Preset ID | Name |
 | --- | --- |
